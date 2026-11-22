@@ -7,7 +7,6 @@ import (
 	"log"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/rkapps/fin-tracker-backend-go/cmd/common/logger"
 	"github.com/rkapps/fin-tracker-backend-go/internal/core"
@@ -58,18 +57,17 @@ func (r CoinbaseAccountTransformer) Transform(ctx context.Context, ps core.Price
 			return date1.Before(*date2)
 		})
 
-		stkActvsm := make(map[int]*domain.Activity)
-
 		for i, txn := range txns {
 
 			debug := false
-			if strings.Compare(txn.Id, "f872a05b-96c9-5204-ae9a-b5f8f639799b==") == 0 ||
-				strings.Compare(txn.Id, "46cff90a-f2a6-58b9-b904-ac8bba25cb11") == 0 {
+			if strings.Compare(txn.Id, "02766838-c8e6-5019-8c46-c6d12d4d930a") == 0 ||
+				strings.Compare(txn.Type, "staking_transfer") == 0 ||
+				strings.Compare(txn.Id, "e64e3e99-12f8-5552-919e-95ca642b87a8") == 0 {
 				// debug = true
 			}
 			if debug {
 				r.logger.Info("Transform", "Transaction", fmt.Sprintf("%s-%s", txn.Type, txn.Id), "CreatedAt", txn.Created_At)
-				r.logger.Info("Transform", "Status", txn.Status)
+				// r.logger.Info("Transform", "Status", txn.Status)
 			}
 
 			if strings.Compare(txn.Status, "canceled") == 0 || strings.Compare(txn.Status, "cancelled") == 0 {
@@ -137,6 +135,7 @@ func (r CoinbaseAccountTransformer) Transform(ctx context.Context, ps core.Price
 				}
 
 			case "sell":
+
 				sell := txn.Sell
 				total, _ := utils.ConvertStringToDecimal(sell.Total.Amount)
 				subtotal, _ := utils.ConvertStringToDecimal(sell.Subtotal.Amount)
@@ -295,6 +294,32 @@ func (r CoinbaseAccountTransformer) Transform(ctx context.Context, ps core.Price
 				actv.SentAmount = namount
 
 			case "trade":
+
+				if debug {
+					// log.Println(txn)
+					r.logger.Info("Transform", "Sent", fmt.Sprintf("%s-%v", symbol, amount), "Receive", fmt.Sprintf("%s-%v", nsymbol, namount))
+				}
+				if amount.IsNegative() && strings.Compare(symbol, "ETH") == 0 {
+
+					// find a eth to eth2 transfer
+					found := false
+					for _, oactv := range actvs {
+						if strings.Compare(oactv.RcvSymbol, "ETH2") == 0 && oactv.TxnType == domain.ActivityTypeBuy &&
+							oactv.RcvAmount.Equal(amount.Abs()) {
+
+							oactv.TxnType = domain.ActivityTypeTransfer
+							oactv.SentSymbol = symbol
+							oactv.SentAccountID = oactv.RcvAccountID
+							oactv.SentAmount = oactv.RcvAmount
+							found = true
+							break
+						}
+					}
+					if found {
+						continue
+					}
+				}
+
 				actv.RcvAccountID = actv.AccountID
 				actv.SentAccountID = actv.AccountID
 
@@ -340,54 +365,18 @@ func (r CoinbaseAccountTransformer) Transform(ctx context.Context, ps core.Price
 					r.logger.Info("Transform", "Amount", txn.Amount, "NativeAmount", txn.Native_Amount)
 				}
 
-				duration := actv.Date.Sub(time.Unix(0, 0))
-				ms := int(duration.Minutes())
-				sactv := stkActvsm[ms]
-				if sactv != nil {
+				if strings.Compare(symbol, "ETH2") == 0 {
 
 					actv.TxnType = domain.ActivityTypeTransfer
+					actv.SentSymbol = "ETH"
 					actv.SentAccountID = actv.AccountID
+					actv.SentAmount = amount.Abs()
 					actv.RcvAccountID = actv.AccountID
-					if amount.IsPositive() {
-						// same symbol ignore
-						if strings.Compare(symbol, sactv.SentSymbol) == 0 {
-							continue
-						}
-
-						actv.RcvSymbol = symbol
-						actv.RcvAmount = sactv.SentAmount
-						actv.SentSymbol = sactv.SentSymbol
-						actv.SentAmount = sactv.SentAmount
-					} else {
-
-						// same symbol ignore
-						if strings.Compare(symbol, sactv.RcvSymbol) == 0 {
-							continue
-						}
-
-						actv.RcvSymbol = sactv.RcvSymbol
-						actv.RcvAmount = sactv.RcvAmount
-						actv.SentSymbol = symbol
-						actv.SentAmount = sactv.RcvAmount
-					}
-
+					actv.RcvSymbol = "ETH2"
+					actv.RcvAmount = actv.SentAmount
 				} else {
-
-					if amount.IsPositive() {
-						actv.RcvSymbol = symbol
-						actv.RcvAmount = amount
-						actv.SentSymbol = nsymbol
-						actv.SentAmount = namount
-					} else {
-						actv.SentSymbol = symbol
-						actv.SentAmount = amount.Neg()
-						actv.RcvSymbol = nsymbol
-						actv.RcvAmount = namount.Neg()
-					}
-					stkActvsm[ms] = actv
 					continue
 				}
-
 			case "retail_eth2_deprecation":
 				if debug {
 					r.logger.Info("Transform", "Sent", fmt.Sprintf("%s-%v", symbol, amount))
