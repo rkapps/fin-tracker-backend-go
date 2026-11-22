@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/rkapps/fin-tracker-backend-go/cmd/common/logger"
@@ -88,6 +89,24 @@ func (p PortfolioService) GetHoldings(uid string, category string, atype string,
 
 	return hldgs, err
 
+}
+
+func (p PortfolioService) GetHoldingLots(uid string, accountId string, symbol string) ([]dto.ActivityLotResponse, error) {
+
+	lots := []dto.ActivityLotResponse{}
+	var err error
+	alots, err := p.accountsStorage.GetActivityLotsForAccount(uid, accountId)
+	for _, lot := range alots {
+		if strings.Compare(lot.Symbol, symbol) != 0 {
+			continue
+		}
+		if lot.Status != domain.LotStatusOpen {
+			continue
+		}
+		nlot := dto.NewActivityLotResponseFromActivityLot(*lot)
+		lots = append(lots, nlot)
+	}
+	return lots, err
 }
 
 func (p PortfolioService) GetActivities(uid string, category string, atype string,

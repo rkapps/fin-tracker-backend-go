@@ -93,7 +93,7 @@ func (gl *GainLoss) Run(ctx context.Context, actvs []*domain.Activity) (GainLoss
 	})
 
 	for i, actv := range actvs {
-		if i > 72 {
+		if i > 650 {
 			// break
 		}
 
@@ -169,7 +169,6 @@ func (gl *GainLoss) CreateAssetLot(ctx context.Context, actv *domain.Activity, a
 	nlot.LotSeq = gl.NextLotSeq(ctx, nlot.AccountID)
 	nlot.ID = fmt.Sprintf("%s-%d", nlot.AccountID, nlot.LotSeq)
 	nlot.Symbol = symbol
-	nlot.OrigAmount = qty
 	nlot.Amount = qty.Round(MAX_DECIMALS)
 	nlot.CostValue = value
 	if !nlot.Amount.IsZero() {
@@ -429,12 +428,16 @@ func (gl *GainLoss) ReduceLotQty(ctx context.Context, actv *domain.Activity, sam
 		touchedLot.UID = lot.UID
 		touchedLot.AccountID = lot.AccountID
 		touchedLot.ActivityID = lot.ActivityID
+		touchedLot.ActivityTxnType = lot.ActivityTxnType
 		touchedLot.ID = lot.ID
 		touchedLot.Date = lot.Date
 		touchedLot.Symbol = lot.Symbol
 		touchedLot.Amount = cqty.Round(MAX_DECIMALS)
 		touchedLot.Cost = lot.Cost
 		touchedLot.CostValue = cqty.Mul(lot.Cost).Round(MAX_DECIMALS)
+		touchedLot.OrigDate = lot.OrigDate
+		touchedLot.OrigAccountId = lot.OrigAccountId
+		touchedLot.OrigAmount = lot.OrigAmount
 		tvalue = tvalue.Add(touchedLot.CostValue)
 
 		logger.Trace("ConsumeQty", "cqty", cqty)

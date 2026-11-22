@@ -13,7 +13,8 @@ type ActivityLot struct {
 	AccountID string `json:"acctId"  bson:"accountId"`
 
 	// traceability
-	ActivityID string `json:"actvId"       bson:"actvId"` // acquisition activity
+	ActivityID      string `json:"actvId"       bson:"actvId"`      // acquisition activity
+	ActivityTxnType string `json:"actvTxnType"  bson:"actvTxnType"` // acquisition activity
 	// SellActivityID string `json:"sellActvId"   bson:"sellActvId"` // disposal activity
 	LotSeq int `json:"lotSeq"       bson:"lotSeq"` // FIFO ordering
 
@@ -22,24 +23,14 @@ type ActivityLot struct {
 	Date   *time.Time `json:"date"    bson:"date"` // acquisition date
 
 	// quantity tracking
-	OrigAmount decimal.Decimal `json:"origQty" bson:"origAmount"` // quantity at creation
-	Amount     decimal.Decimal `json:"qty"     bson:"Amount"`     // remaining quantity
+	OrigDate      *time.Time      `json:"origDate"    bson:"origDate"`  // acquisition date
+	OrigAmount    decimal.Decimal `json:"origAmount" bson:"origAmount"` // quantity at creation
+	OrigAccountId string          `json:"origAccountId"  bson:"origAccountId"`
+	Amount        decimal.Decimal `json:"qty"     bson:"Amount"` // remaining quantity
 
 	// cost basis
 	Cost      decimal.Decimal `json:"cost"      bson:"cost"`      // cost per unit
 	CostValue decimal.Decimal `json:"costValue" bson:"costValue"` // Cost * OrigQty
-
-	// // acquisition fee
-	// Fee decimal.Decimal `json:"fee" bson:"fee"`
-	// // transfer tracking
-	// SendQty  decimal.Decimal `json:"sendQty"  bson:"sendQty"`
-	// SendDate *time.Time      `json:"sendDate" bson:"sendDate"`
-
-	// // disposal tracking
-	// SaleQty   decimal.Decimal `json:"saleQty"   bson:"saleQty"`
-	// SaleDate  *time.Time      `json:"saleDate"  bson:"saleDate"`
-	// SalePrice decimal.Decimal `json:"salePrice" bson:"salePrice"`
-	// SaleFee   decimal.Decimal `json:"saleFee"   bson:"saleFee"`
 
 	// lifecycle
 	Status LotStatus `json:"status" bson:"status"`
@@ -70,15 +61,18 @@ func (a *ActivityLot) Debug() string {
 // NewLotFromActivity creates an ActivityLot from an Activity.
 func NewLotFromActivity(activity Activity) *ActivityLot {
 	return &ActivityLot{
-		UID:        activity.UID,
-		AccountID:  activity.AccountID,
-		ActivityID: activity.ID,
-		Symbol:     activity.RcvSymbol,
-		Date:       &activity.Date,
-		OrigAmount: activity.RcvAmount,
-		Amount:     activity.RcvAmount,
-		Cost:       activity.RcvPrice,
-		CostValue:  activity.RcvAmount,
+		UID:             activity.UID,
+		AccountID:       activity.AccountID,
+		ActivityID:      activity.ID,
+		ActivityTxnType: string(activity.TxnType),
+		Symbol:          activity.RcvSymbol,
+		Date:            &activity.Date,
+		OrigDate:        &activity.Date,
+		OrigAmount:      activity.RcvAmount,
+		OrigAccountId:   activity.AccountID,
+		Amount:          activity.RcvAmount,
+		Cost:            activity.RcvPrice,
+		CostValue:       activity.RcvAmount,
 		// Fee:        activity.Fee,
 		Status: LotStatusOpen,
 	}

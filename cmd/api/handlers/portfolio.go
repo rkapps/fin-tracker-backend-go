@@ -30,6 +30,7 @@ func (p *PortfolioHandler) RegisterRoutes(router *gin.Engine, fbAuthClient *auth
 	sGroup := router.Group("/portfolio")
 	sGroup.GET("/summary", AuthHandler(fbAuthClient, p.GetSummary))
 	sGroup.GET("/holdings", AuthHandler(fbAuthClient, p.GetHoldings))
+	sGroup.GET("/holdings/:accountId/lots/:symbol", AuthHandler(fbAuthClient, p.GetHoldingLots))
 	sGroup.GET("/income", AuthHandler(fbAuthClient, p.GetIncome))
 	sGroup.GET("/gainloss", AuthHandler(fbAuthClient, p.GetGainLoss))
 	sGroup.GET("/activities", AuthHandler(fbAuthClient, p.GetActivities))
@@ -79,6 +80,26 @@ func (p *PortfolioHandler) GetHoldings(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, hldgs)
 
+}
+
+// GetHoldingLots gets the lots in the holding fort
+func (p *PortfolioHandler) GetHoldingLots(c *gin.Context) {
+	uid, err := getUID(c)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, err)
+		return
+	}
+	accountId := c.Param("accountId")
+	symbol := c.Param("symbol")
+
+	p.logger.Info("GetHoldingLots", "AccountId", fmt.Sprintf("%s-%s", uid, accountId), "Symbol", symbol)
+	lots, err := p.Service.GetHoldingLots(uid, accountId, symbol)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, err)
+		return
+	}
+
+	c.JSON(http.StatusOK, lots)
 }
 
 // GetActivities gets the activities in the portfolio
