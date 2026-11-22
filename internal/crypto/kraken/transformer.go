@@ -11,6 +11,7 @@ import (
 	"github.com/rkapps/fin-tracker-backend-go/internal/crypto"
 	"github.com/rkapps/fin-tracker-backend-go/internal/domain"
 	"github.com/rkapps/fin-tracker-backend-go/internal/utils"
+	"github.com/shopspring/decimal"
 )
 
 type KrakenAccountTransformer struct {
@@ -151,6 +152,17 @@ func (k KrakenAccountTransformer) Transform(ctx context.Context, ps core.PriceSe
 				actv.RcvAmount = amount
 			case "staking":
 
+				if strings.Compare(symbol, "ETH") == 0 && amount.LessThan(decimal.Zero) {
+					nactvs := []*domain.Activity{}
+					for _, oactv := range actvs {
+						if oactv.RcvAmount.Equal(amount.Abs()) {
+							continue
+						}
+						nactvs = append(nactvs, oactv)
+					}
+					actvs = nactvs
+					continue
+				}
 				amount = amount.Sub(fee)
 				value, skip := crypto.EvaluateRewardValue(ps, symbol, amount, actv.Date)
 				if skip {
