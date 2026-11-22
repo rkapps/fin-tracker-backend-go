@@ -5,8 +5,6 @@ import (
 	"flag"
 	"log"
 	"os"
-	"os/signal"
-	"syscall"
 
 	"github.com/rkapps/fin-tracker-backend-go/cmd/common"
 	logger "github.com/rkapps/fin-tracker-backend-go/cmd/common/logger"
@@ -44,10 +42,7 @@ func main() {
 
 	plog.Info("Pipeline run", "Args", os.Args[1])
 
-	// Cancels on SIGTERM — Cloud Run sends this before killing the container
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-
+	ctx := context.Background()
 	// TODO: read worker count from env (e.g. os.Getenv("WORKER_COUNT"))
 	workerCount := 10
 
