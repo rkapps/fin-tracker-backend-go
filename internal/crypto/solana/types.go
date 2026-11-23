@@ -6,6 +6,8 @@ import (
 
 // coinbase.Provider only knows this:
 type API interface {
+	GetSolanaEpochInfo() (SolanaEpochInfoResult, error)
+	GetSolanaInflationReward(epoch uint64, addresses []string) (SolanaInflationRewardResult, error)
 	GetSolanaTokenAccounts(address string) (SolanaTokenAccountResult, error)
 	GetSolanaSignaturesForAddress(addr string, untilSig string) (SolanaSignatureResult, error)
 	GetSolanaTransaction(sig string) (SolanaParsedTransactionResult, error)
@@ -34,6 +36,31 @@ type MyEncoding struct {
 type solanaInputConfig struct {
 	Limit int         `json:"limit"`
 	Until interface{} `json:"until"`
+}
+
+type SolanaEpochInfoResult struct {
+	Result struct {
+		Epoch        uint64 `json:"epoch"`
+		AbsoluteSlot uint64 `json:"absoluteSlot"`
+		BlockHeight  uint64 `json:"blockHeight"`
+		SlotIndex    uint64 `json:"slotIndex"`
+		SlotsInEpoch uint64 `json:"slotsInEpoch"`
+	}
+}
+
+type SolanaInflationRewardInput struct {
+	Epoch uint64 `json:"epoch"`
+}
+
+type SolanaInflationRewardResult struct {
+	Result []SolanaInflationReward
+}
+
+type SolanaInflationReward struct {
+	Amount        uint64
+	Epoch         uint64
+	PostBalance   uint64
+	EffectiveSlot uint64
 }
 
 // Outputs

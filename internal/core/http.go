@@ -35,6 +35,9 @@ func DoHttpRequest(rawURL, method string, headers, query url.Values, body []byte
 			req.Header.Add(k, v)
 		}
 	}
+	if len(body) > 0 && req.Header.Get("Content-Type") == "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
 
 	if len(query) > 0 {
 		req.URL.RawQuery = query.Encode()

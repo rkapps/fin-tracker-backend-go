@@ -12,8 +12,11 @@ import (
 type Client struct {
 	httpClient *http.Client
 	baseURL    string
+	rewardsURL string // getInflationReward
 	API_KEY    string
 }
+
+const solanaPublicRPC = "https://api.mainnet-beta.solana.com"
 
 // compile-time check this satisfies the interface — also self-documenting
 var _ API = (*Client)(nil)
@@ -21,9 +24,45 @@ var _ API = (*Client)(nil)
 func NewAlchemyHTTPClient(apiKey string) *Client {
 	return &Client{
 		// httpClient: &http.Client{Timeout: 10 * time.Second},
-		baseURL: "https://solana-mainnet.g.alchemy.com/v2",
-		API_KEY: apiKey,
+		baseURL:    "https://solana-mainnet.g.alchemy.com/v2",
+		rewardsURL: solanaPublicRPC,
+		API_KEY:    apiKey,
 	}
+}
+
+// GetEpochInfo implements [.API].
+func (c *Client) GetSolanaEpochInfo() (SolanaEpochInfoResult, error) {
+
+	si := c.createSolanaInput()
+	si.Method = "getEpochInfo"
+
+	body, err := json.Marshal(si)
+	if err != nil {
+		log.Println(err)
+	}
+	url := fmt.Sprintf("%s/%s", c.baseURL, c.API_KEY)
+	var result SolanaEpochInfoResult
+	_, err = core.DoHttpRequest(url, http.MethodPost, nil, nil, body, &result)
+	return result, err
+}
+
+// GetEpochInfo implements [.API].
+func (c *Client) GetSolanaInflationReward(epoch uint64, addresses []string) (SolanaInflationRewardResult, error) {
+
+	si := c.createSolanaInput()
+	si.Method = "getInflationReward"
+	si.Params = append(si.Params, addresses)
+	si.Params = append(si.Params, SolanaInflationRewardInput{Epoch: epoch})
+
+	body, err := json.Marshal(si)
+	if err != nil {
+		log.Println(err)
+	}
+	fmt.Printf("%v", si)
+	url := fmt.Sprintf("%s", c.rewardsURL)
+	var result SolanaInflationRewardResult
+	_, err = core.DoHttpRequest(url, http.MethodPost, nil, nil, body, &result)
+	return result, err
 }
 
 // GetEpoch implements [cardano.API].
