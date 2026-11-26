@@ -12,8 +12,8 @@ type AdjustmentActivityProcessor struct {
 	logger *logger.Logger
 }
 
-func NewAdjustmentActivityProcessor(logConfig *logger.Config) AdjustmentActivityProcessor {
-	plog := logConfig.For("processor.adjustment")
+func NewAdjustmentActivityProcessor(logger *logger.Logger) AdjustmentActivityProcessor {
+	plog := logger.Child("adjustment")
 	return AdjustmentActivityProcessor{logger: plog}
 }
 

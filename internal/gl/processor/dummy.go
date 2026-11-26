@@ -11,8 +11,8 @@ type DummyActivityProcessor struct {
 	logger *logger.Logger
 }
 
-func NewDummyActivityProcessor(logConfig *logger.Config) DummyActivityProcessor {
-	plog := logConfig.For("processor.dummy")
+func NewDummyActivityProcessor(logger *logger.Logger) DummyActivityProcessor {
+	plog := logger.Child("dummy")
 	return DummyActivityProcessor{logger: plog}
 }
 

@@ -31,12 +31,12 @@ type GainLossService interface {
 // GainLoss owns all state for a single GL run.
 // Created fresh per user per run — never reused.
 type GainLoss struct {
-	user               domain.User
-	acctsm             map[string]domain.Account
-	acctLotSeqMap      map[string]int // lot seq counter per account
-	costBasisMethod    domain.CostBasisMethod
-	GLEntries          []*domain.GLEntry
-	logConfig          *logger.Config
+	user            domain.User
+	acctsm          map[string]domain.Account
+	acctLotSeqMap   map[string]int // lot seq counter per account
+	costBasisMethod domain.CostBasisMethod
+	GLEntries       []*domain.GLEntry
+	// logConfig          *logger.Config
 	logger             *logger.Logger
 	lotsMap            map[string][]*domain.ActivityLot // keyed by accountID
 	simulate           bool
@@ -53,9 +53,9 @@ type GainLossResult struct {
 }
 
 // NewGainLoss creates a fresh GainLoss for one run.
-func NewGainLoss(user domain.User, accts []*domain.Account, simulate bool, logConfig *logger.Config) *GainLoss {
+func NewGainLoss(user domain.User, accts []*domain.Account, simulate bool, logger *logger.Logger) *GainLoss {
 
-	plog := logConfig.For("gainloss")
+	plog := logger.Child("gainloss")
 
 	acctsm := make(map[string]domain.Account)
 	for _, acct := range accts {
@@ -63,11 +63,11 @@ func NewGainLoss(user domain.User, accts []*domain.Account, simulate bool, logCo
 	}
 
 	return &GainLoss{
-		acctsm:             acctsm,
-		acctLotSeqMap:      make(map[string]int),
-		lotsMap:            make(map[string][]*domain.ActivityLot),
-		logger:             plog,
-		logConfig:          logConfig,
+		acctsm:        acctsm,
+		acctLotSeqMap: make(map[string]int),
+		lotsMap:       make(map[string][]*domain.ActivityLot),
+		logger:        plog,
+		// logConfig:          logConfig,
 		simulate:           simulate,
 		transferActivities: make(map[string]*domain.Activity),
 		transferLots:       make(map[string][]*domain.ActivityLot),
@@ -110,7 +110,7 @@ func (gl *GainLoss) Run(ctx context.Context, actvs []*domain.Activity) (GainLoss
 			gl.logger.Info("---Run---", "SentAccount", actv.SentAccountID, "Amount", fmt.Sprintf("%s-%v", actv.SentSymbol, actv.SentAmount))
 		}
 
-		processor, err := ResolveProcessor(*actv, gl, gl.logConfig)
+		processor, err := ResolveProcessor(*actv, gl, gl.logger)
 		if err != nil {
 			// gl.logger.Error()
 			gl.logger.Error("Run", "Error", err)

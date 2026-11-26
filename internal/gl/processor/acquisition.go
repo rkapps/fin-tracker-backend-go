@@ -12,8 +12,8 @@ type AquisitionActivityProcessor struct {
 	logger *logger.Logger
 }
 
-func NewAcquisitionActivityProcessor(logConfig *logger.Config) AquisitionActivityProcessor {
-	plog := logConfig.For("processor.acquisition")
+func NewAcquisitionActivityProcessor(logger *logger.Logger) AquisitionActivityProcessor {
+	plog := logger.Child("acquisition")
 	return AquisitionActivityProcessor{logger: plog}
 }
 

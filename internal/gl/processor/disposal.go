@@ -12,8 +12,8 @@ type DisposalActivityProcessor struct {
 	logger *logger.Logger
 }
 
-func NewDisposalActivityProcessor(logConfig *logger.Config) DisposalActivityProcessor {
-	plog := logConfig.For("processor.disposal")
+func NewDisposalActivityProcessor(logger *logger.Logger) DisposalActivityProcessor {
+	plog := logger.Child("disposal")
 	return DisposalActivityProcessor{logger: plog}
 }
 

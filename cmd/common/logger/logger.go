@@ -2,12 +2,14 @@ package logger
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"os"
+	"path/filepath"
+	"runtime"
+	"strconv"
 	"strings"
-
-	"github.com/charmbracelet/lipgloss"
-	charmlog "github.com/charmbracelet/log"
+	"time"
 )
 
 const (
@@ -25,11 +27,7 @@ type Config struct {
 	defaultLevel slog.Level
 }
 
-// func (c *Config) WithContext(param any, plog *Logger) {
-// 	panic("unimplemented")
-// }
-
-// NewLogger parses the LOG_LEVELS env var and returns a Config.
+// New parses the LOG_LEVELS env var and returns a Config.
 func New() *Config {
 	c := &Config{
 		levels:       make(map[string]slog.Level),
@@ -46,181 +44,176 @@ func New() *Config {
 		if part == "" {
 			continue
 		}
-
 		kv := strings.SplitN(part, "=", 2)
-
 		if len(kv) == 1 {
-			// no "=" found — treat as global default level
-			// LOG_LEVELS=trace
+			// LOG_LEVELS=trace — global default
 			c.defaultLevel = parseLevel(kv[0])
 			continue
 		}
-
-		// component=level format
 		// LOG_LEVELS=pipeline=trace
-		component := strings.TrimSpace(kv[0])
-		level := parseLevel(kv[1])
-		c.levels[component] = level
+		c.levels[strings.TrimSpace(kv[0])] = parseLevel(kv[1])
 	}
 
 	return c
 }
 
-func (c *Config) newLogger(component string, level slog.Level) *Logger {
-	handler := newHandler(level)
-	return &Logger{
-		slog.New(handler).With("component", component),
-	}
-}
-
+// For returns a logger for a component. Level: exact match, then
+// parent prefix ("refresher" covers "refresher.coinbase"), then default.
 func (c *Config) For(component string) *Logger {
-	// exact match first
-	if level, ok := c.levels[component]; ok {
-		return c.newLogger(component, level)
-	}
-
-	// prefix match — "processor" matches "processor.acquisition"
-	parts := strings.Split(component, ".")
-	for i := len(parts) - 1; i > 0; i-- {
-		prefix := strings.Join(parts[:i], ".")
-		if level, ok := c.levels[prefix]; ok {
-			return c.newLogger(component, level)
-		}
-	}
-
-	return c.newLogger(component, c.defaultLevel)
-
+	return c.newLogger(component, c.levelFor(component))
 }
 
 // Default returns a logger with the default level and no component.
 func (c *Config) Default() *Logger {
-	return &Logger{slog.New(newHandler(c.defaultLevel))}
+	return &Logger{Logger: slog.New(newHandler(c.defaultLevel)), cfg: c}
 }
 
-// newHandler builds the correct handler based on environment.
-// JSON for production (Cloud Run), Text for local development.
+func (c *Config) levelFor(component string) slog.Level {
+	if level, ok := c.levels[component]; ok {
+		return level
+	}
+	parts := strings.Split(component, ".")
+	for i := len(parts) - 1; i > 0; i-- {
+		if level, ok := c.levels[strings.Join(parts[:i], ".")]; ok {
+			return level
+		}
+	}
+	return c.defaultLevel
+}
+
+func (c *Config) newLogger(component string, level slog.Level) *Logger {
+	return &Logger{
+		Logger:    slog.New(newHandler(level)).With("component", component),
+		cfg:       c,
+		component: component,
+	}
+}
+
+// Logger wraps slog.Logger and adds Trace, Child and uid tracking.
+type Logger struct {
+	*slog.Logger
+	cfg       *Config
+	component string
+	uid       string
+}
+
+// With returns a new Logger with pre-attached fields.
+func (l *Logger) With(args ...any) *Logger {
+	nl := *l
+	nl.Logger = l.Logger.With(args...)
+	for i := 0; i+1 < len(args); i += 2 {
+		if k, ok := args[i].(string); ok && k == "uid" {
+			nl.uid = fmt.Sprint(args[i+1])
+		}
+	}
+	return &nl
+}
+
+// Child: "refresher" → "refresher.coinbase". Keeps uid, uses the child's level.
+func (l *Logger) Child(name string) *Logger {
+	full := name
+	if l.component != "" {
+		full = l.component + "." + name
+	}
+	nl := l.cfg.For(full)
+	if l.uid != "" {
+		nl = nl.With("uid", l.uid)
+	}
+	return nl
+}
+
+// For switches to a different component. Keeps uid, uses that component's level.
+func (l *Logger) For(component string) *Logger {
+	nl := l.cfg.For(component)
+	if l.uid != "" {
+		nl = nl.With("uid", l.uid)
+	}
+	return nl
+}
+
+// Trace logs at TRACE level.
+func (l *Logger) Trace(msg string, args ...any) { l.trace(context.Background(), msg, args...) }
+
+// TraceCtx logs at TRACE level with context.
+func (l *Logger) TraceCtx(ctx context.Context, msg string, args ...any) { l.trace(ctx, msg, args...) }
+
+func (l *Logger) trace(ctx context.Context, msg string, args ...any) {
+	if !l.Enabled(ctx, LevelTrace) {
+		return
+	}
+	var pcs [1]uintptr
+	runtime.Callers(3, pcs[:]) // skip Callers, trace, Trace/TraceCtx
+	r := slog.NewRecord(time.Now(), LevelTrace, msg, pcs[0])
+	r.Add(args...)
+	_ = l.Handler().Handle(ctx, r)
+}
+
+// newHandler: console for local development, JSON for production (Cloud Run).
 func newHandler(level slog.Level) slog.Handler {
 	if isLocal() {
-		charm := charmlog.NewWithOptions(os.Stdout, charmlog.Options{
-			Level:           charmlog.Level(level),
-			ReportTimestamp: true,
-			TimeFormat:      "15:04:05",
-			ReportCaller:    false,
-		})
-
-		styles := charmlog.DefaultStyles()
-
-		styles.Levels[charmlog.InfoLevel] = lipgloss.NewStyle().
-			SetString("INFO ").Bold(true).Foreground(lipgloss.Color("46")) // ← trailing space
-
-		styles.Levels[charmlog.Level(LevelTrace)] = lipgloss.NewStyle().
-			SetString("TRACE").
-			Bold(true).
-			Foreground(lipgloss.Color("99"))
-
-		// explicitly set DEBUG so we know what it is
-		styles.Levels[charmlog.DebugLevel] = lipgloss.NewStyle().
-			SetString("DEBUG").
-			Bold(true).
-			Foreground(lipgloss.Color("39")) // cyan
-
-		styles.Levels[charmlog.ErrorLevel] = lipgloss.NewStyle().
-			SetString("ERROR").
-			Bold(true).
-			Foreground(lipgloss.Color("200")) // cyan
-
-		charm.SetStyles(styles)
-
-		// wrap with fixed width formatter
-		fixed := newFixedWidthHandler(charm,
-			15, // key width   — "component      "
-			20, // value width — "portfolio           "
-		)
-
-		return &traceHandler{Handler: fixed, level: level}
-		// // wrap with traceHandler to bypass slog's level filtering
-		// return &traceHandler{
-		// 	Handler: handler,
-		// 	level:   level,
-		// }
+		return newConsoleHandler(os.Stdout, level)
 	}
-
 	return slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
-		Level: level,
+		Level:       level,
+		AddSource:   true,
+		ReplaceAttr: gcpAttr,
 	})
-
 }
 
-// isLocal checks if we are running in a local environment.
+// gcpAttr renames slog's built-in keys to the ones Cloud Logging understands.
+func gcpAttr(groups []string, a slog.Attr) slog.Attr {
+	if len(groups) > 0 {
+		return a
+	}
+	switch a.Key {
+	case slog.LevelKey:
+		lvl, _ := a.Value.Any().(slog.Level)
+		return slog.String("severity", gcpSeverity(lvl))
+	case slog.MessageKey:
+		a.Key = "message"
+	case slog.SourceKey:
+		if src, ok := a.Value.Any().(*slog.Source); ok {
+			return slog.Any("logging.googleapis.com/sourceLocation", map[string]string{
+				"file":     filepath.Base(src.File),
+				"line":     strconv.Itoa(src.Line),
+				"function": src.Function,
+			})
+		}
+	}
+	return a
+}
+
+func gcpSeverity(l slog.Level) string {
+	switch {
+	case l >= LevelError:
+		return "ERROR"
+	case l >= LevelWarn:
+		return "WARNING"
+	case l >= LevelInfo:
+		return "INFO"
+	default:
+		return "DEBUG" // DEBUG and TRACE
+	}
+}
+
 func isLocal() bool {
 	env := os.Getenv("ENV")
 	return env == "" || env == "local" || env == "development"
 }
+
 func parseLevel(level string) slog.Level {
 	switch strings.ToLower(strings.TrimSpace(level)) {
 	case "trace":
-		return LevelTrace // -8
+		return LevelTrace
 	case "debug":
-		return slog.LevelDebug // -4
+		return slog.LevelDebug
 	case "info":
-		return slog.LevelInfo // 0
+		return slog.LevelInfo
 	case "warn":
-		return slog.LevelWarn // 4
+		return slog.LevelWarn
 	case "error":
-		return slog.LevelError // 8
+		return slog.LevelError
 	default:
 		return slog.LevelInfo
-	}
-}
-
-// Logger wraps slog.Logger and adds custom levels.
-type Logger struct {
-	*slog.Logger
-}
-
-// Trace logs at TRACE level.
-func (l *Logger) Trace(msg string, args ...any) {
-	// fmt.Printf("Trace called, handler enabled: %v level: %d\n",
-	// 	l.Handler().Enabled(context.Background(), LevelTrace),
-	// 	LevelTrace,
-	// )
-	l.Log(context.Background(), LevelTrace, msg, args...)
-}
-
-// TraceCtx logs at TRACE level with context.
-func (l *Logger) TraceCtx(ctx context.Context, msg string, args ...any) {
-	l.Log(ctx, LevelTrace, msg, args...)
-}
-
-// With returns a new Logger with pre-attached fields.
-// Overrides slog.Logger.With to return our custom type.
-func (l *Logger) With(args ...any) *Logger {
-	return &Logger{l.Logger.With(args...)}
-}
-
-// traceHandler wraps a slog.Handler and enables levels below Debug.
-type traceHandler struct {
-	slog.Handler
-	level slog.Level
-}
-
-// Enabled overrides slog's default level check.
-func (h *traceHandler) Enabled(_ context.Context, level slog.Level) bool {
-	return level >= h.level
-}
-
-// WithAttrs returns a new traceHandler with the given attributes.
-func (h *traceHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
-	return &traceHandler{
-		Handler: h.Handler.WithAttrs(attrs),
-		level:   h.level,
-	}
-}
-
-// WithGroup returns a new traceHandler with the given group.
-func (h *traceHandler) WithGroup(name string) slog.Handler {
-	return &traceHandler{
-		Handler: h.Handler.WithGroup(name),
-		level:   h.level,
 	}
 }

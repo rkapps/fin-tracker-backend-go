@@ -13,6 +13,8 @@ func (p Portfolio) summarizeData(uid string,
 	accts []*domain.Account, actvs []*domain.Activity, lots []*domain.ActivityLot,
 ) ([]*domain.AccountSummary, error) {
 
+	plog := p.logger.Child("summarize")
+
 	asumys := []*domain.AccountSummary{}
 	user, err := p.userStorage.GetUser(uid)
 	if err != nil {
@@ -29,7 +31,7 @@ func (p Portfolio) summarizeData(uid string,
 
 		acct, ok := acctsm[actv.AccountID]
 		if !ok {
-			p.logger.Error("summarizeData", "account not found", actv.AccountID)
+			plog.Error("summarizeData", "account not found", actv.AccountID)
 			continue
 		}
 		key := core.GetHoldingsKey(true, *acct, "")
@@ -60,7 +62,7 @@ func (p Portfolio) summarizeData(uid string,
 	}
 
 	// get holding with symbol to get cash
-	hldgs, err := core.GetHoldings(p.tickersStorage, p.logger, false, accts, []string{}, lots)
+	hldgs, err := core.GetHoldings(p.tickersStorage, plog, false, accts, []string{}, lots)
 	if err != nil {
 		return asumys, fmt.Errorf("getholdings error: %v", err)
 	}
@@ -69,7 +71,7 @@ func (p Portfolio) summarizeData(uid string,
 
 		acct, ok := acctsm[hldg.AcctountID]
 		if !ok {
-			p.logger.Error("summarizeData", "account not found", hldg.AcctountID)
+			plog.Error("summarizeData", "account not found", hldg.AcctountID)
 			continue
 		}
 		key := core.GetHoldingsKey(true, *acct, "")

@@ -11,8 +11,8 @@ type LostActivityProcessor struct {
 	logger *logger.Logger
 }
 
-func NewLostActivityProcessor(logConfig *logger.Config) LostActivityProcessor {
-	plog := logConfig.For("processor.lost")
+func NewLostActivityProcessor(logger *logger.Logger) LostActivityProcessor {
+	plog := logger.Child("lost")
 	return LostActivityProcessor{logger: plog}
 }
 

@@ -10,9 +10,11 @@ func (p Portfolio) saveData(uid string, asumys []*domain.AccountSummary, actvs [
 	lots []*domain.ActivityLot, glEntries []*domain.GLEntry,
 ) error {
 
-	p.logger.Info("SaveData", "Activities", len(actvs))
-	p.logger.Info("SaveData", "ActivityLots", len(lots))
-	p.logger.Info("SaveData", "GlEntries", len(glEntries))
+	plog := p.logger.Child("save")
+
+	plog.Info("SaveData", "Activities", len(actvs))
+	plog.Info("SaveData", "ActivityLots", len(lots))
+	plog.Info("SaveData", "GlEntries", len(glEntries))
 
 	ids := []string{}
 
@@ -37,7 +39,7 @@ func (p Portfolio) saveData(uid string, asumys []*domain.AccountSummary, actvs [
 	if len(actvs) > 0 {
 		err = p.accountsStorage.SaveActivities(actvs)
 		if err != nil {
-			p.logger.Error("SaveData", "SaveActivities", err)
+			plog.Error("SaveData", "SaveActivities", err)
 			return err
 		}
 

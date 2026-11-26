@@ -11,8 +11,8 @@ type RewardActivityProcessor struct {
 	logger *logger.Logger
 }
 
-func NewRewardActivityProcessor(logConfig *logger.Config) RewardActivityProcessor {
-	plog := logConfig.For("processor.reward")
+func NewRewardActivityProcessor(logger *logger.Logger) RewardActivityProcessor {
+	plog := logger.Child("reward")
 	return RewardActivityProcessor{logger: plog}
 }
 

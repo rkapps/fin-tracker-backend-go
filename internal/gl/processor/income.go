@@ -11,8 +11,8 @@ type IncomeActivityProcessor struct {
 	logger *logger.Logger
 }
 
-func NewIncomeActivityProcessor(logConfig *logger.Config) IncomeActivityProcessor {
-	plog := logConfig.For("processor.income")
+func NewIncomeActivityProcessor(logger *logger.Logger) IncomeActivityProcessor {
+	plog := logger.Child("income")
 	return IncomeActivityProcessor{logger: plog}
 }
 

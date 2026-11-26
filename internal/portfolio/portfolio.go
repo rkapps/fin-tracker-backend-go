@@ -40,11 +40,11 @@ func NewPortfolio(
 	encryptionService core.EncryptionService, // Encrypt/Decrypt
 	syncRegistry core.SyncRegistry,
 	transformerRegistry core.TransformerRegistry,
-	logConfig *logger.Config,
+	// logConfig *logger.Config,
 	logger *logger.Logger,
 ) Portfolio {
-	plog := logConfig.For("portfolio")
-
+	// plog := logConfig.For("portfolio")
+	plog := logger.For("portfolio")
 	ps := core.NewPriceService(tickersStorage, cryptoStorage)
 	spamService := core.NewCryptoSpamService(cryptoStorage)
 
@@ -62,8 +62,8 @@ func NewPortfolio(
 		encryptionService:   encryptionService,
 		syncRegistry:        syncRegistry,
 		transformerRegistry: transformerRegistry,
-		logConfig:           logConfig,
-		logger:              plog,
+		// logConfig:           logConfig,
+		logger: plog,
 	}
 }
 
@@ -75,14 +75,11 @@ func (p Portfolio) RefreshUserAccounts(ctx context.Context, uid string, simulate
 		return fmt.Errorf("User record does not exist")
 	}
 
-	p.logger.Trace("RefreshUserAccounts", "storage", p.tickersStorage)
-	p.logger.Info("RefreshUserAccounts", "UID", uid, "CurrencyCode", user.CurrencyCode)
-	p.logger.Trace("RefreshUserAccounts", "UID", uid, "Simulate", simulate)
 	accts, err := p.accountsStorage.GetAccounts(uid)
 	if err != nil {
 		return fmt.Errorf("error getting user accounts: %v", err)
 	}
-	p.logger.Info("RefreshUserAccounts", "UID", uid, "Accounts", len(accts))
+	p.logger.Info("RefreshUserAccounts", "CurrencyCode", user.CurrencyCode, "Simulate", simulate, "Accounts", len(accts))
 	actvs, err := p.refreshUserActivities(ctx, accts)
 	if err != nil {
 		p.logger.Error("RefreshUserAccounts", "Error", err)
@@ -94,7 +91,7 @@ func (p Portfolio) RefreshUserAccounts(ctx context.Context, uid string, simulate
 
 	// run gainloss
 	p.logger.Info("RefreshUserAccounts", "Activities", len(actvs))
-	gl := gl.NewGainLoss(*user, accts, simulate, p.logConfig)
+	gl := gl.NewGainLoss(*user, accts, simulate, p.logger)
 
 	glResult, err := gl.Run(ctx, actvs)
 	if err != nil {
@@ -127,7 +124,8 @@ func (p Portfolio) RefreshUserAccounts(ctx context.Context, uid string, simulate
 func (p Portfolio) refreshUserActivities(ctx context.Context, accts []*domain.Account) ([]*domain.Activity, error) {
 
 	acredsm := p.groupAccountsWithCredentialsByProvider(accts)
-	p.logger.Info("refreshUserActivities", "Grouped Accounts", len(acredsm))
+	rlog := p.logger.Child("refresher") // refresher
+	rlog.Info("refreshUserActivities", "Grouped Accounts", len(acredsm))
 
 	var (
 		mu         sync.Mutex
@@ -153,8 +151,8 @@ func (p Portfolio) refreshUserActivities(ctx context.Context, accts []*domain.Ac
 
 		g.Go(func() error {
 
-			importRefresher := NewImportAccountRefresher(p.accountsStorage, p.logConfig)
-			result, err := importRefresher.Refresh(ctx, p.priceService, accts, acreds, p.logConfig)
+			importRefresher := NewImportAccountRefresher(p.accountsStorage, rlog)
+			result, err := importRefresher.Refresh(ctx, p.priceService, accts, acreds)
 			if err != nil {
 				p.logger.Error("refreshUserActivities", "NewImportAccountRefresher", err)
 			}
@@ -230,6 +228,9 @@ func (p Portfolio) groupAccountsWithCredentialsByProvider(accts domain.Accounts)
 
 	for _, account := range accts {
 
+		if account.Detail.GetType() == domain.CategoryCash {
+			continue
+		}
 		config := json.RawMessage{}
 		cred, _ := p.accountsStorage.GetAccountCredential(account.UID, account.ID)
 		if cred != nil {

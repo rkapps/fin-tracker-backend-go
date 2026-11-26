@@ -49,7 +49,7 @@ func main() {
 	syncPipeline := pipeline.NewPipeline(
 		workerCount,
 		func(ctx context.Context, job pipeline.SyncAccountsJob) error {
-			return pipelineApp.PortfolioService.SyncUserAccounts(ctx, job.UserID)
+			return pipelineApp.PortfolioService.ForUser(job.UserID).SyncUserAccounts(ctx, job.UserID)
 		},
 		func(ctx context.Context) ([]pipeline.SyncAccountsJob, error) {
 			users := pipelineApp.UserService.GetUsers()
@@ -66,7 +66,7 @@ func main() {
 	refreshPipeline := pipeline.NewPipeline(
 		workerCount,
 		func(ctx context.Context, job pipeline.RefreshPortfolioJob) error {
-			return pipelineApp.PortfolioService.RefreshUserAccounts(ctx, job.UserID, job.Simulate)
+			return pipelineApp.PortfolioService.ForUser(job.UserID).RefreshUserAccounts(ctx, job.UserID, job.Simulate)
 		},
 		func(ctx context.Context) ([]pipeline.RefreshPortfolioJob, error) {
 			// TODO: fetch all users, map to []RefreshPortfolioJob

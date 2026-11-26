@@ -187,7 +187,7 @@ func TestGainLoss_FullRun_BuySellHIFO(t *testing.T) {
 	sellID := uuid.NewString()
 	activities = append(activities, sellActivity(sellID, "coinbase-1", "BTC", 0.41000016, "USD", 7709.03, 114.86, "2024-08-10"))
 
-	gl := NewGainLoss(user, accts, false, logConfig)
+	gl := NewGainLoss(user, accts, false, logConfig.Default())
 	result, err := gl.Run(context.Background(), activities)
 	require.NoError(t, err)
 

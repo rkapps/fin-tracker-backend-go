@@ -9,73 +9,73 @@ import (
 	"github.com/rkapps/fin-tracker-backend-go/internal/gl/processor"
 )
 
-func ResolveProcessor(actv domain.Activity, lm processor.LotManager, logConfig *logger.Config) (processor.ActivityProcessor, error) {
+func ResolveProcessor(actv domain.Activity, lm processor.LotManager, logger *logger.Logger) (processor.ActivityProcessor, error) {
 
 	switch actv.TxnType {
 
 	// rollover, deposit and withdraw
 	case domain.ActivityTypeRollover, domain.ActivityTypeDeposit, domain.ActivityTypeWithdraw:
-		return processor.NewCashActivityProcessor(logConfig), nil
+		return processor.NewCashActivityProcessor(logger), nil
 
 	// buy
 	case domain.ActivityTypeBuy:
-		return processor.NewAcquisitionActivityProcessor(logConfig), nil
+		return processor.NewAcquisitionActivityProcessor(logger), nil
 
 	// receive
 	case domain.ActivityTypeReceive:
-		return processor.NewReceiveActivityProcessor(logConfig), nil
+		return processor.NewReceiveActivityProcessor(logger), nil
 
 	// sell
 	case domain.ActivityTypeSell:
-		return processor.NewDisposalActivityProcessor(logConfig), nil
+		return processor.NewDisposalActivityProcessor(logger), nil
 
 	// send
 	case domain.ActivityTypeSend:
-		return processor.NewSendActivityProcessor(logConfig), nil
+		return processor.NewSendActivityProcessor(logger), nil
 
 	// fee
 	case domain.ActivityTypeFee:
-		return processor.NewFeeActivityProcessor(logConfig), nil
+		return processor.NewFeeActivityProcessor(logger), nil
 
 	// adjustment
 	case domain.ActivityTypeAdjustment:
-		return processor.NewAdjustmentActivityProcessor(logConfig), nil
+		return processor.NewAdjustmentActivityProcessor(logger), nil
 
 	// transfer
 	case domain.ActivityTypeTransfer:
-		return processor.NewTransferActivityProcessor(logConfig), nil
+		return processor.NewTransferActivityProcessor(logger), nil
 
 	// trade (currency-stablecoin)
 	case domain.ActivityTypeTrade:
-		return processor.NewTradeActivityProcessor(logConfig), nil
+		return processor.NewTradeActivityProcessor(logger), nil
 
 	// stock dividends, income and interest
 	case domain.ActivityTypeDividend, domain.ActivityTypeIncome, domain.ActivityTypeInterest:
-		return processor.NewIncomeActivityProcessor(logConfig), nil
+		return processor.NewIncomeActivityProcessor(logger), nil
 
 	// rewards, rebates and airdrops
 	case domain.ActivityTypeReward, domain.ActivityTypeRebate, domain.ActivityTypeAirdrop:
-		return processor.NewRewardActivityProcessor(logConfig), nil
+		return processor.NewRewardActivityProcessor(logger), nil
 
 	// delegations on cardano, solana. used to reduce fee
 	case domain.ActivityTypeDelegation:
-		return processor.NewDelegationActivityProcessor(logConfig), nil
+		return processor.NewDelegationActivityProcessor(logger), nil
 
 	// stake and unstake - nothing really happens
 	case domain.ActivityTypeStake, domain.ActivityTypeUnStake:
-		return processor.NewFeeActivityProcessor(logConfig), nil
+		return processor.NewFeeActivityProcessor(logger), nil
 
 	// addliquidity - dispose the sent, , stakefee
 	case domain.ActivityTypeTradeIn, domain.ActivityTypeAddLiquidity, domain.ActivityTypeStakeFee:
-		return processor.NewTradeInActivityProcessor(logConfig), nil
+		return processor.NewTradeInActivityProcessor(logger), nil
 
 	// exitliquidity - add the receive
 	case domain.ActivityTypeTradeOut, domain.ActivityTypeExitLiquidity:
-		return processor.NewTradeOutActivityProcessor(logConfig), nil
+		return processor.NewTradeOutActivityProcessor(logger), nil
 
 	// lost
 	case domain.ActivityTypeLost:
-		return processor.NewLostActivityProcessor(logConfig), nil
+		return processor.NewLostActivityProcessor(logger), nil
 
 	}
 

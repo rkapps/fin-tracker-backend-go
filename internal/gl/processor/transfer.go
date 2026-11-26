@@ -12,8 +12,8 @@ type TransferActivityProcessor struct {
 	logger *logger.Logger
 }
 
-func NewTransferActivityProcessor(logConfig *logger.Config) TransferActivityProcessor {
-	plog := logConfig.For("processor.transfer")
+func NewTransferActivityProcessor(logger *logger.Logger) TransferActivityProcessor {
+	plog := logger.Child("transfer")
 	return TransferActivityProcessor{logger: plog}
 }
 

@@ -11,8 +11,8 @@ type DelegationActivityProcessor struct {
 	logger *logger.Logger
 }
 
-func NewDelegationActivityProcessor(logConfig *logger.Config) DelegationActivityProcessor {
-	plog := logConfig.For("processor.delegation")
+func NewDelegationActivityProcessor(logger *logger.Logger) DelegationActivityProcessor {
+	plog := logger.Child("delegation")
 	return DelegationActivityProcessor{logger: plog}
 }
 

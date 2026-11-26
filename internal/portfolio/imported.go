@@ -17,17 +17,18 @@ type ImportedAccountRefresher struct {
 	logger  *logger.Logger
 }
 
-func NewImportAccountRefresher(storage storage.AccountStorageService, logConfig *logger.Config) ImportedAccountRefresher {
-	plog := logConfig.For("refresher.imported")
+func NewImportAccountRefresher(storage storage.AccountStorageService, logger *logger.Logger) ImportedAccountRefresher {
+	plog := logger.Child("imported")
 	return ImportedAccountRefresher{storage, plog}
 }
 
-func (r ImportedAccountRefresher) Refresh(ctx context.Context, ps core.PriceService, accts []*domain.Account, acreds []domain.AccountWithCredential, logConfig *logger.Config) ([]*domain.Activity, error) {
+func (r ImportedAccountRefresher) Refresh(ctx context.Context, ps core.PriceService, accts []*domain.Account, acreds []domain.AccountWithCredential) ([]*domain.Activity, error) {
 
 	// get all accounts
 	actvs := []*domain.Activity{}
 	acctsm := make(map[string]domain.Account)
 	for _, acct := range accts {
+		r.logger.Debug("Refresh", "Account", fmt.Sprintf("%s-%s", acct.ID, acct.Code))
 		acctsm[acct.ID] = *acct
 	}
 
@@ -35,12 +36,14 @@ func (r ImportedAccountRefresher) Refresh(ctx context.Context, ps core.PriceServ
 
 		account := acred.Account
 		iactvs, err := r.storage.GetImportedActivities(account.UID, account.ID)
+		r.logger.Debug("Refresh", "Account", acred.Account.Code, "Activities", len(iactvs))
+
 		if err != nil {
 			return actvs, nil
 		}
 		for _, iactv := range iactvs {
 
-			r.logger.Debug("Refresh", "Activity", iactv.ID)
+			r.logger.Debug("Refresh", "Account", acred.Account.Code, "Activity", fmt.Sprintf("%s-%s", iactv.ID, iactv.TxnType))
 
 			actv := &domain.Activity{}
 			actv.UID = iactv.UID
@@ -51,6 +54,8 @@ func (r ImportedAccountRefresher) Refresh(ctx context.Context, ps core.PriceServ
 			actv.Notes = iactv.Notes
 
 			if actv.TxnType == domain.ActivityTypeDeposit {
+				r.logger.Debug("Refresh", "Account", acred.Account.Code, "Activity", fmt.Sprintf("%s-%s", iactv.ID, iactv.SentAccount))
+
 				actv.RcvAccountID = resolveAccount(acctsm, actv.AccountID, iactv.RcvAccount)
 				actv.SentAccountID = resolveAccount(acctsm, actv.SentAccountID, iactv.SentAccount)
 				if len(actv.SentAccountID) == 0 {
@@ -228,7 +233,7 @@ func resolveAccount(acctsm map[string]domain.Account, acctId string, account str
 		}
 		// log.Printf("account Id: %s account: %s", acct.ID, account)
 		// match the exact account id
-		if acct.ID == account {
+		if acct.Code == account {
 			return acct.ID
 		}
 		for _, name := range acct.AlternateNames {

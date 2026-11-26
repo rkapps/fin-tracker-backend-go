@@ -13,8 +13,8 @@ type ReceiveActivityProcessor struct {
 	logger *logger.Logger
 }
 
-func NewReceiveActivityProcessor(logConfig *logger.Config) ReceiveActivityProcessor {
-	plog := logConfig.For("processor.receive")
+func NewReceiveActivityProcessor(logger *logger.Logger) ReceiveActivityProcessor {
+	plog := logger.Child("receive")
 	return ReceiveActivityProcessor{logger: plog}
 }
 

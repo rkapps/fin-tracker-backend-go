@@ -11,8 +11,8 @@ type TradeOutActivityProcessor struct {
 	logger *logger.Logger
 }
 
-func NewTradeOutActivityProcessor(logConfig *logger.Config) TradeOutActivityProcessor {
-	plog := logConfig.For("processor.Tradeout")
+func NewTradeOutActivityProcessor(logger *logger.Logger) TradeOutActivityProcessor {
+	plog := logger.Child("Tradeout")
 	return TradeOutActivityProcessor{logger: plog}
 }
 

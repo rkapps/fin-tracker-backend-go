@@ -11,8 +11,8 @@ type SendActivityProcessor struct {
 	logger *logger.Logger
 }
 
-func NewSendActivityProcessor(logConfig *logger.Config) SendActivityProcessor {
-	plog := logConfig.For("processor.send")
+func NewSendActivityProcessor(logger *logger.Logger) SendActivityProcessor {
+	plog := logger.Child("send")
 	return SendActivityProcessor{logger: plog}
 }
 

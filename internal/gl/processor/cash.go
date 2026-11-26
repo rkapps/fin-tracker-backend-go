@@ -12,8 +12,8 @@ type CashActivityProcessor struct {
 	logger *logger.Logger
 }
 
-func NewCashActivityProcessor(logConfig *logger.Config) CashActivityProcessor {
-	plog := logConfig.For("processor.cash")
+func NewCashActivityProcessor(logger *logger.Logger) CashActivityProcessor {
+	plog := logger.Child("cash")
 	return CashActivityProcessor{logger: plog}
 }
 

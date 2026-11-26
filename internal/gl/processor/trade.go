@@ -13,8 +13,8 @@ type TradeActivityProcessor struct {
 	logger *logger.Logger
 }
 
-func NewTradeActivityProcessor(logConfig *logger.Config) TradeActivityProcessor {
-	plog := logConfig.For("processor.trade")
+func NewTradeActivityProcessor(logger *logger.Logger) TradeActivityProcessor {
+	plog := logger.Child("trade")
 	return TradeActivityProcessor{logger: plog}
 }
 

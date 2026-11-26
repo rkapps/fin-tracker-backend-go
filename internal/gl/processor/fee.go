@@ -11,8 +11,8 @@ type FeeActivityProcessor struct {
 	logger *logger.Logger
 }
 
-func NewFeeActivityProcessor(logConfig *logger.Config) FeeActivityProcessor {
-	plog := logConfig.For("processor.fee")
+func NewFeeActivityProcessor(logger *logger.Logger) FeeActivityProcessor {
+	plog := logger.Child("fee")
 	return FeeActivityProcessor{logger: plog}
 }
 

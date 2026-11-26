@@ -56,6 +56,12 @@ func NewPortfolioService(
 	}
 }
 
+// portfolio service
+func (p PortfolioService) ForUser(uid string) PortfolioService {
+	p.logger = p.logger.With("uid", uid)
+	return p
+}
+
 func (p PortfolioService) GetSummary(uid string) ([]*domain.AccountSummary, error) {
 	return p.accountsStorage.GetAccountSummaries(uid)
 }
@@ -284,7 +290,7 @@ func (p PortfolioService) GetGLEntries(uid string, accountIds []string, startDat
 }
 
 func (p PortfolioService) RefreshUserAccounts(ctx context.Context, uid string, simulate bool) error {
-	p.logger.Info("RefreshUserAccounts", "UID", uid, "Simulate", simulate)
+	p.logger.Info("RefreshUserAccounts", "UID", uid)
 	portfolio := portfolio.NewPortfolio(
 		p.userStorage, p.accountsStorage, p.tickersService.storage,
 		p.providerStorage,
@@ -292,7 +298,7 @@ func (p PortfolioService) RefreshUserAccounts(ctx context.Context, uid string, s
 		p.encryptionService,
 		p.syncRegistry,
 		p.transformerRegistry,
-		p.logConfig, p.logger,
+		p.logger,
 	)
 	return portfolio.RefreshUserAccounts(ctx, uid, simulate)
 }
@@ -306,7 +312,7 @@ func (p PortfolioService) SyncUserAccounts(ctx context.Context, uid string) erro
 		p.encryptionService,
 		p.syncRegistry,
 		p.transformerRegistry,
-		p.logConfig, p.logger,
+		p.logger,
 	)
 	return portfolio.SyncUserAccounts(ctx, uid)
 }
