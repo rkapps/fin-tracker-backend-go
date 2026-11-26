@@ -19,6 +19,11 @@ func (s FinTrackerMongoStorage) DeleteAccountCredential(uid string, id string) e
 	return s.accountCredentials().DeleteByID(s.context(), id)
 }
 
+func (s FinTrackerMongoStorage) DeleteAccountState(uid string, id string) error {
+	// filter := bson.M{domain.FIELD_UID: uid, domain.FIELD_ID: id}
+	return s.accountStates().DeleteByID(s.context(), id)
+}
+
 // DeleteAccountSummary
 func (s FinTrackerMongoStorage) DeleteAccountSummaries(ids []string) error {
 
@@ -49,6 +54,23 @@ func (s FinTrackerMongoStorage) GetAccount(uid string, id string) (*domain.Accou
 	}
 	if acct != nil && acct.UID != uid {
 		return nil, fmt.Errorf("Not authorized: %s", id)
+	}
+	return acct, err
+
+}
+
+func (s FinTrackerMongoStorage) GetAccountByCode(uid string, code string) (*domain.Account, error) {
+	filter := bson.M{domain.FIELD_UID: uid, domain.FIELD_CODE: code}
+	accts, err := s.accounts().Find(s.context(), filter, bson.D{}, 0, 0)
+	if err != nil {
+		slog.Debug("Get Account", "Error", err)
+	}
+	if len(accts) == 0 {
+		return nil, fmt.Errorf("Multiple accounts found for code: %s", code)
+	}
+	acct := accts[0]
+	if acct != nil && acct.UID != uid {
+		return nil, fmt.Errorf("Not authorized: %s", code)
 	}
 	return acct, err
 

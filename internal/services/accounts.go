@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"time"
 
+	uuid "github.com/google/uuid"
 	"github.com/rkapps/fin-tracker-backend-go/cmd/common/logger"
 	"github.com/rkapps/fin-tracker-backend-go/internal/core"
 	"github.com/rkapps/fin-tracker-backend-go/internal/domain"
@@ -41,15 +42,15 @@ func NewAccountsService(
 
 func (a AccountsService) CreateAccount(ctx context.Context, uid string, acctReq dto.AccountRequest) (*domain.Account, error) {
 
-	a.logger.Debug("CreateAccount", "Account", acctReq)
-	if len(acctReq.ID) == 0 {
-		return nil, fmt.Errorf("account id cannot be blank")
+	a.logger.Debug("CreateAccount", "Account", acctReq.Code)
+	if len(acctReq.Code) == 0 {
+		return nil, fmt.Errorf("account code cannot be blank")
 	}
 
-	nacct, err := a.GetAccount(uid, acctReq.ID)
+	nacct, err := a.GetAccount(uid, acctReq.Code)
 	if nacct != nil {
 		slog.Error("CreateAccount", "GetAccount", err)
-		return nil, fmt.Errorf("account with id '%s' already exists", nacct.ID)
+		return nil, fmt.Errorf("account with code '%s' already exists", nacct.ID)
 	}
 
 	// Account.UnmarshalJSON now calls this instead of inlining the switch
@@ -59,7 +60,8 @@ func (a AccountsService) CreateAccount(ctx context.Context, uid string, acctReq 
 	}
 
 	acct := &domain.Account{
-		ID:              acctReq.ID,
+		ID:              uuid.New().String(),
+		Code:            acctReq.Code,
 		UID:             uid,
 		Name:            acctReq.Name,
 		Active:          acctReq.Active,
@@ -115,6 +117,19 @@ func (a AccountsService) DeleteAccount(ctx context.Context, uid string, acctId s
 	if err = a.DeleteActivityLots(ctx, uid, acctId, time.Time{}); err != nil {
 		return err
 	}
+	if err = a.accountStorage.DeleteAccountCredential(uid, acctId); err != nil {
+		return err
+	}
+	if err = a.accountStorage.DeleteAccountState(uid, acctId); err != nil {
+		return err
+	}
+	if err = a.providerStorage.DeleteAllCursors(ctx, uid, acctId); err != nil {
+		return err
+	}
+	if err = a.providerStorage.DeleteAllRawItems(ctx, uid, acctId); err != nil {
+		return err
+	}
+
 	return a.accountStorage.DeleteAccount(uid, acctId)
 }
 
@@ -189,6 +204,10 @@ func (a AccountsService) GetAccount(uid string, id string) (*domain.Account, err
 	return a.accountStorage.GetAccount(uid, id)
 }
 
+func (a AccountsService) GetAccountByCode(uid string, code string) (*domain.Account, error) {
+	return a.accountStorage.GetAccountByCode(uid, code)
+}
+
 func (s AccountsService) GetDecryptedCredential(uid, id string) (json.RawMessage, error) {
 	cred, err := s.accountStorage.GetAccountCredential(uid, id)
 	if err != nil {
@@ -245,14 +264,14 @@ func (a AccountsService) LoadAccounts(ctx context.Context, user domain.User, acc
 
 func (a AccountsService) UpdateAccount(ctx context.Context, uid string, acctReq dto.AccountRequest) (*domain.Account, error) {
 
-	a.logger.Debug("UpdateAccount", "Account", acctReq.ID)
-	if len(acctReq.ID) == 0 {
-		return nil, fmt.Errorf("account id cannot be blank")
+	a.logger.Debug("UpdateAccount", "Account", acctReq.Code)
+	if len(acctReq.Code) == 0 {
+		return nil, fmt.Errorf("account code cannot be blank")
 	}
 
-	acct, _ := a.GetAccount(uid, acctReq.ID)
+	acct, _ := a.GetAccountByCode(uid, acctReq.Code)
 	if acct == nil {
-		return nil, fmt.Errorf("account with id '%s' does not exist", acctReq.ID)
+		return nil, fmt.Errorf("account with code '%s' does not exist", acctReq.Code)
 	}
 
 	// Account.UnmarshalJSON now calls this instead of inlining the switch
@@ -272,7 +291,7 @@ func (a AccountsService) UpdateAccount(ctx context.Context, uid string, acctReq 
 	acct.UpdatedAt = time.Now()
 
 	// Create account state if it does not exist
-	aState, _ := a.accountStorage.GetAccountState(uid, acctReq.ID)
+	aState, _ := a.accountStorage.GetAccountState(uid, acct.ID)
 	if aState == nil {
 		// create account state
 		err = a.CreateAccountState(ctx, uid, acct.ID)
@@ -285,15 +304,15 @@ func (a AccountsService) UpdateAccount(ctx context.Context, uid string, acctReq 
 	// On Resync, delete all imported activities, sync_cursors, raw_items
 	if acctReq.Resync {
 		log.Println("reached------------------------------")
-		err = a.providerStorage.DeleteAllRawItems(ctx, uid, acctReq.ID)
+		err = a.providerStorage.DeleteAllRawItems(ctx, uid, acct.ID)
 		if err != nil {
 			a.logger.Error("UpdateAccount", "DeleteAllRawItems", err)
 		}
-		err = a.providerStorage.DeleteAllCursors(ctx, uid, acctReq.ID)
+		err = a.providerStorage.DeleteAllCursors(ctx, uid, acct.ID)
 		if err != nil {
 			a.logger.Error("UpdateAccount", "DeleteAllCursors", err)
 		}
-		err = a.DeleteImportedActivities(ctx, uid, acctReq.ID, time.Time{})
+		err = a.DeleteImportedActivities(ctx, uid, acct.ID, time.Time{})
 		if err != nil {
 			a.logger.Error("UpdateAccount", "DeleteImportedActivities", err)
 		}
@@ -302,7 +321,7 @@ func (a AccountsService) UpdateAccount(ctx context.Context, uid string, acctReq 
 
 	// Delete Credentials on true otherwise update credentials
 	if acctReq.DeleteCredentials {
-		err = a.accountStorage.DeleteAccountCredential(uid, acctReq.ID)
+		err = a.accountStorage.DeleteAccountCredential(uid, acct.ID)
 	} else {
 		err = a.UpdateAccountCredential(ctx, uid, acct, acctReq)
 		if err != nil {
@@ -337,7 +356,7 @@ func (a AccountsService) UpdateAccountCredential(ctx context.Context, uid string
 	}
 
 	acred := &domain.AccountCredential{
-		ID:              acctReq.ID,
+		ID:              acct.ID,
 		UID:             uid,
 		Provider:        acct.ProviderName(),
 		EncryptedConfig: encrypted,

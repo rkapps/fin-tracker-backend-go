@@ -10,9 +10,11 @@ import (
 
 type AccountStorageService interface {
 	GetAccount(uid, id string) (*domain.Account, error)
+	GetAccountByCode(uid string, code string) (*domain.Account, error)
 	GetAccounts(uid string) (domain.Accounts, error)
 	SaveAccount(acct *domain.Account) error
 	DeleteAccount(uid, id string) error
+	DeleteAccountState(uid, id string) error
 	DeleteAccountCredential(uid, id string) error
 	GetAccountCredentials(uid string) ([]*domain.AccountCredential, error)
 	GetAccountCredential(uid, id string) (*domain.AccountCredential, error)

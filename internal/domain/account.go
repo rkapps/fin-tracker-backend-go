@@ -13,6 +13,7 @@ import (
 type Account struct {
 	ID              string          `json:"id" bson:"id"`
 	UID             string          `json:"-" bson:"uid"`
+	Code            string          `json:"code" bson:"code"`
 	Name            string          `json:"name" bson:"name"`
 	Active          bool            `json:"active" bson:"active"`
 	Category        AccountCategory `json:"category" bson:"category"`
@@ -196,7 +197,7 @@ func (a Account) ProviderName() string {
 			return cd.Blockchain
 		}
 	}
-	return a.ID
+	return a.Code
 }
 
 func (a Account) Blockchain() string {

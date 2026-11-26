@@ -5,7 +5,7 @@ import (
 )
 
 type AccountRequest struct {
-	ID                string          `json:"id" bson:"id"`
+	Code              string          `json:"code" bson:"code"`
 	Name              string          `json:"name"`
 	Active            bool            `json:"active" bson:"active"`
 	Category          string          `json:"category"`

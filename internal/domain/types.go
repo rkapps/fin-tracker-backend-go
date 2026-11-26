@@ -5,6 +5,7 @@ const (
 	// Common Fields
 	FIELD_UID        = "uid"
 	FIELD_ID         = "id"
+	FIELD_CODE       = "code"
 	FIELD_ACCOUNT_ID = "accountId"
 	FIELD_DATE       = "date"
 	FIELD_PROVIDER   = "provider"
