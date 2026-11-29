@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
-	"strings"
 
 	"github.com/rkapps/fin-tracker-backend-go/cmd/common/logger"
 	"github.com/rkapps/fin-tracker-backend-go/internal/core"
@@ -129,19 +128,7 @@ func (p *Provider) FetchAccounts(ctx context.Context,
 	for _, item := range items {
 
 		nexturi := aCursor.Txns_next_url[item.ExternalID]
-		// if strings.Compare(item.ExternalID, "a7c4e4db-c50f-5da1-90d9-09ee39790557") == 0 {
-		// 	nexturi = ""
-		// }
 		titems, nexturi := p.FetchAccountTransactions(ctx, account, cfg, stream, item.ExternalID, nexturi)
-		// if i%10 == 0 {
-		// }
-		if strings.Compare(item.ExternalID, "a7c4e4db-c50f-5da1-90d9-09ee39790557") == 0 {
-			// for _, item := range titems {
-			// 	p.logger.Info("FetchAccounts", "Date", item.Timestamp, "ExternalID", item.ExternalID)
-			// }
-			// p.logger.Info("FetchAccounts", "External ID", item.ExternalID, "Count", fmt.Sprintf("%d of %d", i, len(items)))
-		}
-
 		aCursor.Txns_next_url[item.ExternalID] = nexturi
 		aitems = append(aitems, titems...)
 	}

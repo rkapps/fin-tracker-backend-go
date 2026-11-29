@@ -34,8 +34,6 @@ func (s SolanaAccountTransformer) Transform(ctx context.Context, ps core.PriceSe
 ) ([]*domain.Activity, error) {
 
 	actvs := []*domain.Activity{}
-	s.logger.Info("Transform", "Provider", s.Name(), "Actvs", len(actvs))
-
 	txnsm := make(map[string]SolanaParsedTransaction)
 	tokenAccountsm := make(map[string]SolanaTokenAccount)
 	stakeAmountm := make(map[string]decimal.Decimal)
