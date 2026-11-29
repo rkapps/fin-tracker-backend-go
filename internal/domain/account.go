@@ -63,9 +63,9 @@ const (
 	TypeRoth           AccountType = "roth"
 
 	// Crypto types
-	TypeExchange  AccountType = "exchange"
-	TypeImported  AccountType = "imported"
-	TypeHotWallet AccountType = "hot_wallet"
+	TypeExchange   AccountType = "exchange"
+	TypeColdWallet AccountType = "cold_wallet"
+	TypeHotWallet  AccountType = "hot_wallet"
 
 	// Empty for simple categories
 	TypeRegular AccountType = "regular" // For Brokerage, HSA, 529

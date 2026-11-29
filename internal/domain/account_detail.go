@@ -75,7 +75,7 @@ func (c *CryptoDetail) Validate(accountType AccountType) error {
 		if c.Exchange == "" {
 			return errors.New("exchange required")
 		}
-	case TypeImported, TypeHotWallet:
+	case TypeHotWallet:
 		if c.Blockchain == "" || c.Address == "" {
 			return errors.New("blockchain and address required")
 		}
