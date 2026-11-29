@@ -49,7 +49,6 @@ func (s FinTrackerMongoStorage) DeleteAllRawItems(ctx context.Context, uid, id s
 // LoadAllCursors implements [storage.ProviderStorageService].
 func (s FinTrackerMongoStorage) LoadAllCursors(ctx context.Context, uid, acctID string) ([]*domain.SyncCursor, error) {
 	filter := bson.M{domain.FIELD_UID: uid, domain.FIELD_ACCOUNT_ID: acctID}
-	log.Println(filter)
 	accts, err := s.sync_cursors().Find(s.context(), filter, bson.D{}, 0, 0)
 	if err != nil {
 		slog.Debug("LoadAllCursors", "Error", err)
