@@ -37,11 +37,7 @@ func (c CardanoAccountTransformer) Transform(ctx context.Context, ps core.PriceS
 ) ([]*domain.Activity, error) {
 
 	actvs := []*domain.Activity{}
-	// c.logger.Info("Transform", "Provider", c.Name(), "Items", fmt.Sprintf("%d-%d", len(globalRaws), len(raws)))
 	addrAcctm, addrsm, rewardsm, txnsm := c.marshalData(rawsm)
-
-	c.logger.Info("Transform", "Provider", c.Name(), "Rewards", len(rewardsm))
-	c.logger.Info("Transform", "Provider", c.Name(), "Txns", len(txnsm))
 
 	// add rewards activities
 	ractvs := c.handleRewards(acreds, ps, globalRaws, rewardsm)
@@ -217,7 +213,10 @@ func (c CardanoAccountTransformer) marshalData(rawsm map[string][]domain.RawItem
 			case "rewards":
 				ar := AccountReward{}
 				err = json.Unmarshal(bytes, &ar)
-				rewards = append(rewards, ar)
+				if err == nil {
+					rewards = append(rewards, ar)
+				}
+
 			case "transactions":
 
 				if
