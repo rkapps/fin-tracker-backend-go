@@ -44,7 +44,7 @@ func (p Portfolio) SyncUserAccounts(ctx context.Context, uid string) error {
 	for provider, providerAccounts := range acreds {
 		p.logger.Info("SyncUserAccounts", "Provider", provider, "Accounts", len(providerAccounts))
 		g.Go(func() error {
-			syncer, err := ResolveBatchSyncer(p.syncRegistry, provider, p.logConfig, p.logger)
+			syncer, err := ResolveBatchSyncer(p.syncRegistry, provider, p.logger)
 			if err != nil {
 				// p.logger.Error("SyncUserAccounts", "ResolveBatchSyncer", err)
 				// return err
@@ -66,11 +66,10 @@ type AccountSyncer interface {
 func ResolveBatchSyncer(
 	syncRegistry core.SyncRegistry,
 	provider string,
-	logConfig *logger.Config,
 	logger *logger.Logger,
 ) (AccountSyncer, error) {
 
-	slog := logConfig.For("portfolio.syncer")
+	slog := logger.Child("syncer")
 	sProvider, err := syncRegistry.Get(provider)
 
 	if err != nil {
@@ -79,7 +78,6 @@ func ResolveBatchSyncer(
 	}
 	return &accountSyncProvider{
 		syncProvider: sProvider,
-		logConfig:    logConfig,
 		logger:       slog,
 	}, nil
 }
@@ -87,7 +85,6 @@ func ResolveBatchSyncer(
 // The generic implementation — one for ALL providers.
 type accountSyncProvider struct {
 	syncProvider core.SyncProvider // Name, Streams, FetchRaws
-	logConfig    *logger.Config
 	logger       *logger.Logger
 }
 
@@ -112,7 +109,7 @@ func (s *accountSyncProvider) Sync(ctx context.Context, providerStorage storage.
 		// 	continue
 		// }
 		for _, stream := range s.syncProvider.Streams() {
-			s.logger.Debug("Sync", "Provider-Stream", fmt.Sprintf("%s-%s", s.syncProvider.Name(), stream))
+			s.logger.Debug("Sync", "Provider", s.syncProvider.Name(), "Stream", stream)
 			if err := s.syncStream(ctx, providerStorage, acred, stream); err != nil {
 				errs = append(errs, fmt.Errorf("%s/%s/%s: %w",
 					s.syncProvider.Name(), acred.Account.ID, stream, err))
@@ -147,7 +144,7 @@ func (s *accountSyncProvider) syncGlobalStream(
 			s.logger.Error("syncGlobalStream", "FetchGlobalRaw", err)
 			return err
 		}
-		s.logger.Info("syncGlobalStream", "Provider-Stream", fmt.Sprintf("%s-%s", s.syncProvider.Name(), stream), "Items", len(page.Items))
+		s.logger.Info("SyncGlobalStream", "Provider", s.syncProvider.Name(), "Stream", stream, "Items", len(page.Items))
 
 		if len(page.Items) > 0 {
 			if err := storage.UpsertRaw(ctx, "", "", s.syncProvider.Name(), page.Items); err != nil {
@@ -193,7 +190,7 @@ func (s *accountSyncProvider) syncStream(ctx context.Context,
 			s.logger.Error("Sync", "FetchRaw", err)
 			return err
 		}
-		s.logger.Info("syncStream", "Provider-Stream", fmt.Sprintf("%s-%s", s.syncProvider.Name(), stream), "Items", len(page.Items))
+		s.logger.Info("SyncStream", "Provider", s.syncProvider.Name(), "Stream", stream, "Items", len(page.Items))
 		if len(page.Items) > 0 {
 			if err := storage.UpsertRaw(ctx, acred.Account.UID, acred.Account.ID, s.syncProvider.Name(), page.Items); err != nil {
 				s.logger.Error("Sync", "UpsertRaw", err)
