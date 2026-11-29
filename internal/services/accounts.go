@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"log"
 	"log/slog"
 	"time"
 
@@ -216,6 +215,36 @@ func (s AccountsService) GetDecryptedCredential(uid, id string) (json.RawMessage
 	return s.encryptionService.Decrypt(cred.EncryptedConfig)
 }
 
+func (a AccountsService) ImportAccounts(ctx context.Context, uid string, acctReqs []dto.AccountRequest) error {
+
+	var err error
+	for _, acctReq := range acctReqs {
+		acct, _ := a.accountStorage.GetAccountByCode(uid, acctReq.Code)
+		if acct == nil {
+			acct, err = a.CreateAccount(ctx, uid, acctReq)
+			if err != nil {
+				a.logger.Error("ImportAccounts", acctReq.Code, err)
+			}
+			if acct == nil {
+				a.logger.Error("ImportAccounts", acctReq.Code, "Account creation error")
+			} else {
+				a.logger.Info("ImportAccounts", acctReq.Code, "Account created")
+			}
+		} else {
+			acct, err = a.UpdateAccount(ctx, uid, acctReq)
+			if err != nil {
+				a.logger.Error("ImportAccounts", acctReq.Code, err)
+			}
+			if acct == nil {
+				a.logger.Error("ImportAccounts", acctReq.Code, "Account update error")
+			} else {
+				a.logger.Info("ImportAccounts", acctReq.Code, "Account updated")
+			}
+		}
+	}
+	return nil
+}
+
 func (a AccountsService) ImportActivities(ctx context.Context, uid string, acctId string, startDate time.Time, actvs []*domain.ActivityImport) error {
 
 	a.logger.Info("ImportActivities", "AccountId", acctId)
@@ -303,7 +332,6 @@ func (a AccountsService) UpdateAccount(ctx context.Context, uid string, acctReq 
 
 	// On Resync, delete all imported activities, sync_cursors, raw_items
 	if acctReq.Resync {
-		log.Println("reached------------------------------")
 		err = a.providerStorage.DeleteAllRawItems(ctx, uid, acct.ID)
 		if err != nil {
 			a.logger.Error("UpdateAccount", "DeleteAllRawItems", err)

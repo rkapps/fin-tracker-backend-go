@@ -156,8 +156,8 @@ func (p Portfolio) refreshUserActivities(ctx context.Context, accts []*domain.Ac
 			if err != nil {
 				p.logger.Error("refreshUserActivities", "NewImportAccountRefresher", err)
 			}
-			p.logger.Info("refreshUserActivities", "Provider", provider, "Imported", len(result))
 			if len(result) > 0 {
+				p.logger.Info("refreshUserActivities", "Provider", provider, "Imported", len(result))
 				mu.Lock()
 				activities = append(activities, result...)
 				mu.Unlock()

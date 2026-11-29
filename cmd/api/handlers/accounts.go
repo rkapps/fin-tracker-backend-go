@@ -28,6 +28,7 @@ func (a *AccountsHandler) RegisterRoutes(router *gin.Engine, fbAuthClient *auth.
 	sGroup.POST("", AuthHandler(fbAuthClient, a.CreateAccount))
 	sGroup.GET(":id", AuthHandler(fbAuthClient, a.GetAccount))
 	sGroup.PUT(":id", AuthHandler(fbAuthClient, a.UpdateAccount))
+	sGroup.POST("/import", AuthHandler(fbAuthClient, a.ImportAccounts))
 	sGroup.DELETE(":id", AuthHandler(fbAuthClient, a.DeleteAccount))
 	sGroup.POST(":id/activities", AuthHandler(fbAuthClient, a.ImportActivities))
 
@@ -116,6 +117,30 @@ func (a *AccountsHandler) GetAccounts(c *gin.Context) {
 
 }
 
+// ImportAccounts loads the accounts
+func (a *AccountsHandler) ImportAccounts(c *gin.Context) {
+
+	uid, err := getUID(c)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, err)
+		return
+	}
+	slog.Info("ImportAccounts", "UId", uid)
+
+	var data []dto.AccountRequest
+	err = json.NewDecoder(c.Request.Body).Decode(&data)
+	if err != nil {
+		slog.Debug("ImportAccounts", "Error", err)
+		c.JSON(http.StatusBadRequest, gin.H{
+			"message": err.Error(),
+		})
+		return
+	}
+
+	a.Service.ImportAccounts(c, uid, data)
+	// slog.Info("ImportActivities", "Count", len(data))
+}
+
 // LoadActivities loads the activities in the portfolio
 func (a *AccountsHandler) ImportActivities(c *gin.Context) {
 
@@ -160,7 +185,7 @@ func (a *AccountsHandler) UpdateAccount(c *gin.Context) {
 		})
 		return
 	}
-	slog.Info("UpdateAccount", "UId", uid, "Data", string(data.Credentials))
+	slog.Info("UpdateAccount", "UId", uid, "Code", data.Code)
 	acct, err := a.Service.UpdateAccount(c, uid, data)
 	if err != nil {
 		slog.Debug("UpdateAccount", "Error", err)
