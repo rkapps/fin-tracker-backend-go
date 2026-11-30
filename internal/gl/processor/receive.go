@@ -34,7 +34,11 @@ func (p ReceiveActivityProcessor) Process(ctx context.Context, actv *domain.Acti
 		lotAccountId := ""
 		for _, lot := range lots {
 			// Ceate the lot of the asset
-			lm.CreateAssetLot(newctx, actv, actv.AccountID, actv.RcvSymbol, lot.Amount, lot.CostValue)
+			nlot := lm.CreateAssetLot(newctx, actv, actv.AccountID, actv.RcvSymbol, lot.Amount, lot.CostValue)
+			nlot.OrigAccountId = lot.OrigAccountId
+			nlot.OrigAmount = lot.OrigAmount
+			nlot.OrigDate = lot.OrigDate
+
 			value = value.Add(lot.CostValue)
 			lotAccountId = lot.AccountID
 		}
