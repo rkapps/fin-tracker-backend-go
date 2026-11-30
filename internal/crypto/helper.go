@@ -1,6 +1,7 @@
 package crypto
 
 import (
+	"math"
 	"strings"
 	"time"
 
@@ -19,14 +20,14 @@ const (
 var base = decimal.NewFromInt(10)
 var minRewardAmountDecimal = decimal.RequireFromString(minRewardAmount)
 
-func ConvertFloatToTime(curtime float64) (*time.Time, error) {
-	var i (int64) = int64(curtime)
-	tm := time.Unix(i, 10)
-	return &tm, nil
-}
+// func ConvertFloatToTim1e(curtime float64) (*time.Time, error) {
+// 	var i (int64) = int64(curtime)
+// 	tm := time.Unix(i, 10)
+// 	return &tm, nil
+// }
 
 func ConvertInt64ToTime(curtime int64) (*time.Time, error) {
-	tm := time.Unix(curtime, 10)
+	tm := time.Unix(curtime, 0).UTC()
 	return &tm, nil
 }
 
@@ -86,11 +87,8 @@ func IsCurrency(symbol string) bool {
 	return false
 }
 
-func KrakenTime(curtime float64) (*time.Time, error) {
-
-	var i (int64) = int64(curtime)
-	tm := time.Unix(i, 10)
-	return &tm, nil
+func KrakenTime(t float64) time.Time {
+	return time.UnixMilli(int64(math.Round(t * 1000))).UTC()
 }
 
 func LoadTestLogger() *logger.Logger {
