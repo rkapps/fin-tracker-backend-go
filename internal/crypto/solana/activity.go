@@ -3,7 +3,6 @@ package solana
 import (
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/rkapps/fin-tracker-backend-go/cmd/common/logger"
 	"github.com/rkapps/fin-tracker-backend-go/internal/core"
@@ -94,7 +93,7 @@ func (s SolanaActivity) ProcessTransaction() []*domain.Activity {
 	outerInstructions := s.txn.Transaction.Message.Instructions
 
 	if s.debug {
-		s.logger.Info("ProcessTransaction", "", fmt.Sprintf("Outer: %d Inner: %dd", len(outerInstructions), len(innerInstructions)))
+		s.logger.Info("ProcessTransaction", "Outer", len(outerInstructions), "Inner", len(innerInstructions))
 	}
 
 	instructionsm := make(map[int]SolanaParsedInnerInstruction)
@@ -112,12 +111,10 @@ func (s SolanaActivity) ProcessTransaction() []*domain.Activity {
 		var actv *domain.Activity
 		parsed := instruction.Parsed
 		if s.debug {
-			s.logger.Info("ProcessTransaction", fmt.Sprintf("Outer #%d", z), fmt.Sprintf("Program:      %s", instruction.Program))
-			s.logger.Info("ProcessTransaction", "", fmt.Sprintf("Type:         %s", parsed.Type))
+			s.logger.Info("ProcessTransaction", "Outer#", z, "Program", instruction.Program, "Type", parsed.Type)
+			s.logger.Info("ProcessTransaction", "  Source", parsed.Info.Source, "Destination", parsed.Info.Destination)
 			s.logger.Debug("ProcessTransaction", "", fmt.Sprintf("Owner         %s", parsed.Info.Owner))
 			s.logger.Debug("ProcessTransaction", "", fmt.Sprintf("Account       %s", parsed.Info.Account))
-			s.logger.Info("ProcessTransaction", "", fmt.Sprintf("Source        %s", parsed.Info.Source))
-			s.logger.Debug("ProcessTransaction", "", fmt.Sprintf("Destination   %s", parsed.Info.Destination))
 			s.logger.Debug("ProcessTransaction", "", fmt.Sprintf("Mint          %s", parsed.Info.Mint))
 			s.logger.Debug("ProcessTransaction", "", fmt.Sprintf("Wallet        %s", parsed.Info.Wallet))
 		}
@@ -140,9 +137,15 @@ func (s SolanaActivity) ProcessTransaction() []*domain.Activity {
 
 		actv = s.processOuterInstruction(instruction, sacctsm)
 		if actv != nil {
+
+			if len(actvs) > 0 {
+				actv.ID = fmt.Sprintf("%s-%d", actv.ID, actvCount)
+				actvCount++
+			}
+
 			actvs = append(actvs, actv)
 			if s.debug {
-				s.logger.Info("ProcessTransaction", "", fmt.Sprintf("---%s---", actv.TxnType))
+				s.logger.Info("ProcessTransaction", "  TxnType", fmt.Sprintf("---%s---", actv.TxnType))
 			}
 			if actv.TxnType == domain.ActivityTypeUnStake {
 				stakeAccount := strings.ReplaceAll(actv.Notes, "StakeAccount: ", "")
@@ -185,10 +188,7 @@ func (s SolanaActivity) ProcessTransaction() []*domain.Activity {
 		for i, inner := range innerInstruction.Instructions {
 
 			if s.debug {
-				s.logger.Info("ProcessTransaction", "", fmt.Sprintf("Inner #%d program: %s", i, inner.ProgramId))
-				// log.Println(inner)
-				// s.logger.Debug("ProcessTransaction", "Account", parsed.Info.Account)
-				// s.logger.Debug("ProcessTransaction", "Mint", parsed.Info.Mint)
+				s.logger.Info("ProcessTransaction", "  Inner #", i, "Program", inner.ProgramId)
 			}
 			if strings.Compare(inner.ProgramId, PGM_STAKE_ACCOUNT) == 0 {
 				stake = true
@@ -198,21 +198,19 @@ func (s SolanaActivity) ProcessTransaction() []*domain.Activity {
 
 				// update txntype and notes
 				s.updateActivityDetails(instruction, iactv, stake)
-				if len(iactvs) > 0 {
+				if len(actvs) > 0 || len(iactvs) > 0 {
 					iactv.ID = fmt.Sprintf("%s-%d", iactv.ID, actvCount)
-					// this fix is only so tradein go in first
-					if iactv.TxnType == domain.ActivityTypeTradeIn {
-						iactv.Date = iactv.Date.Add(time.Second * 1)
-					}
-
+					// // this fix is only so tradein go in first
+					// if iactv.TxnType == domain.ActivityTypeTradeIn {
+					// 	iactv.Date = iactv.Date.Add(time.Second * 1)
+					// }
 					actvCount++
 				}
 				iactvs = append(iactvs, iactv)
 				if s.debug {
-					s.logger.Info("ProcessTransaction", "", iactv.ID)
-					s.logger.Info("ProcessTransaction", "", fmt.Sprintf("---%s---", iactv.TxnType))
+					s.logger.Info("ProcessTransaction", "    Id", iactv.ID)
+					s.logger.Info("ProcessTransaction", "    TxnType", fmt.Sprintf("---%s---", iactv.TxnType))
 				}
-				// s.logger.Info("ProcessTransaction", "", iactv.GetSendReceiveInfo())
 			}
 		}
 
@@ -237,7 +235,7 @@ func (s SolanaActivity) processOuterInstruction(
 	amount, _ := crypto.ConvertInt64ToBaseDecimal(info.Lamports, TXN_DECIMALS)
 
 	if s.debug {
-		s.logger.Debug("OuterInstruction", "Lamport", parsed.Info.Lamports, "Amount", amount)
+		s.logger.Info("OuterInstruction", "  Amount", amount)
 		s.logger.Debug("OuterInstruction", "Source", info.Source)
 		s.logger.Debug("OuterInstruction", "Destination", info.Destination)
 		s.logger.Debug("OuterInstruction", "Mint", info.Mint)
@@ -269,10 +267,10 @@ func (s SolanaActivity) processOuterInstruction(
 			tAddrAcct := crypto.GetAccountFromAddress(s.saccts, info.Destination)
 			if s.debug {
 				if fAddrAcct != nil {
-					s.logger.Info("OuterInstruction", "", fmt.Sprintf("From: %s", fAddrAcct.ID))
+					s.logger.Info("OuterInstruction", "From", fAddrAcct.ID)
 				}
 				if tAddrAcct != nil {
-					s.logger.Info("OuterInstruction", "", fmt.Sprintf("To  : %s", tAddrAcct.ID))
+					s.logger.Info("OuterInstruction", "To", tAddrAcct.ID)
 				}
 			}
 			return s.createInstructionActivity(fAddrAcct, tAddrAcct, BASE_CURRENCY, amount)
@@ -333,11 +331,8 @@ func (s SolanaActivity) processSingleInnerInstruction(
 	info := instruction.Parsed.Info
 
 	if s.debug {
-		s.logger.Info("InnerInstruction", "", fmt.Sprintf("Type          %s", parsed.Type))
-		s.logger.Info("InnerInstruction", "", fmt.Sprintf("Mint          %s", info.Mint))
-		s.logger.Debug("InnerInstruction", "", fmt.Sprintf("Lamports:     %v", info.Lamports))
-		s.logger.Debug("InnerInstruction", "", fmt.Sprintf("Amount:       %v", info.Amount))
-		s.logger.Debug("InnerInstruction", "", fmt.Sprintf("NewAccount:   %s", info.NewAccount))
+		s.logger.Info("InnerInstruction", "    Type", parsed.Type, "Mint", info.Mint, "NewAccount", info.NewAccount)
+		s.logger.Info("InnerInstruction", "    Lamports", info.Lamports, "Amount", info.Amount)
 	}
 
 	if strings.Compare(parsed.Type, "delegate") == 0 ||
@@ -369,8 +364,8 @@ func (s SolanaActivity) processSingleInnerInstruction(
 		if tAddrAcct != nil {
 			tAccount = tAddrAcct.ID
 		}
-		s.logger.Info("InnerInstruction", "", fmt.Sprintf("Source        %s", info.Source), "Account", fAccount)
-		s.logger.Info("InnerInstruction", "", fmt.Sprintf("Destination   %s", info.Destination), "Account", tAccount)
+		s.logger.Info("InnerInstruction", "    FromAccount", fAccount, "ToAccount", tAccount)
+		s.logger.Info("InnerInstruction", "    Source", info.Source, "Destination", info.Destination)
 	}
 
 	if fAddrAcct == nil && tAddrAcct == nil {
@@ -396,7 +391,7 @@ func (s SolanaActivity) processSingleInnerInstruction(
 
 			symbol = TOKENADDRESS_SYMBOL[token]
 			if s.debug {
-				s.logger.Info("InnerInstruction", "", fmt.Sprintf("Source - Token: %s", token), "Symbol", symbol)
+				s.logger.Info("InnerInstruction", "    Source - Token", token, "Symbol", symbol)
 			}
 
 			if len(symbol) > 0 {
@@ -416,7 +411,7 @@ func (s SolanaActivity) processSingleInnerInstruction(
 					tAddrAcct = crypto.GetAccountFromAddress(s.saccts, s.txn.Address)
 				}
 				if s.debug {
-					s.logger.Info("InnerInstruction", "", fmt.Sprintf("Destination - Token: %s", token), "Symbol", symbol)
+					s.logger.Info("InnerInstruction", "    Destination - Token", token, "Symbol", symbol)
 				}
 			}
 		} else if strings.Compare(parsed.Type, "mintTo") == 0 {
@@ -467,7 +462,7 @@ func (s SolanaActivity) processSingleInnerInstruction(
 		amount = decimal.NewFromFloat(info.TokenAmount.UiAmount)
 	}
 	if s.debug {
-		s.logger.Info("InnerInstruction", "", fmt.Sprintf("Symbol: %s", symbol), "Amount", amount)
+		s.logger.Info("InnerInstruction", "    Symbol", symbol, "Amount", amount)
 	}
 
 	if amount.IsZero() {
@@ -530,7 +525,7 @@ func (s SolanaActivity) createInstructionActivity(
 
 		price, _ := s.ps.GetCryptoPrice(actv.RcvSymbol, actv.Date)
 		if s.debug {
-			s.logger.Info("createActivity", "", actv.Date, "Symbol", fmt.Sprintf("%s-%v", actv.RcvSymbol, price))
+			s.logger.Info("createActivity", "Date", actv.Date, "Symbol", actv.RcvSymbol, "Price", price)
 		}
 		actv.RcvPrice = price
 		actv.SentSymbol = "USD"
