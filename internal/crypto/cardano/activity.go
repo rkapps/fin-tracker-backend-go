@@ -21,7 +21,7 @@ var (
 type AccountActivity struct {
 	addrAcctm    map[string]string
 	withdrawalsm map[string]string
-	assetsm      map[string]AccountAsset
+	assetsm      map[string]*AccountAsset
 	txn          Transaction
 	logger       *logger.Logger
 	debug        bool
@@ -32,7 +32,7 @@ type AccountAsset struct {
 }
 
 func NewAccountActivity(addrAcctm map[string]string, withdrawalsm map[string]string, logger *logger.Logger, debug bool) AccountActivity {
-	assetsm := make(map[string]AccountAsset)
+	assetsm := make(map[string]*AccountAsset)
 	activity := AccountActivity{addrAcctm: addrAcctm, assetsm: assetsm, withdrawalsm: withdrawalsm, logger: logger, debug: debug}
 	return activity
 
@@ -44,13 +44,41 @@ func (a *AccountActivity) add_transaction(txn Transaction) {
 	if a.debug {
 		a.logger.Info("add_transaction", "Account", a.txn.AccountID, "Withdrawal", a.txn.WithdrawalAmount)
 		a.logger.Info("add_transaction", "StakeCert", a.txn.StakeCertificates, "Metadata", a.txn.Metadata)
+
+	}
+
+	if a.debug {
+		a.logger.Info("add_transaction", "Output", true)
 	}
 
 	for _, entry := range txn.UTXO.Outputs {
 		a.add_entry(true, entry.Address, entry.Amount)
 	}
+
+	if a.debug {
+		a.logger.Info("add_transaction", "Input", false)
+	}
+
 	for _, entry := range txn.UTXO.Inputs {
 		a.add_entry(false, entry.Address, entry.Amount)
+	}
+	for k, v := range a.assetsm {
+		if a.debug {
+			a.logger.Info("add_transaction", "Account", k)
+		}
+		if strings.Compare(a.txn.AccountID, k) == 0 && len(a.txn.WithdrawalAmount) > 0 {
+			wamount, err := a.convertQty(a.txn.WithdrawalAmount)
+			if err == nil {
+				amount := v.unitm["lovelace"]
+				amount = amount.Sub(wamount)
+				v.unitm["lovelace"] = amount
+			}
+		}
+		if a.debug {
+			for unit, amount := range v.unitm {
+				a.logger.Info("add_transaction", "Unit", unit, "Amount", amount)
+			}
+		}
 	}
 }
 
@@ -61,12 +89,9 @@ func (a *AccountActivity) add_entry(receive bool, address string, txnAmounts []T
 	if len(acctId) == 0 {
 		return
 	}
-	// log.Printf("Address: %s", address)
-	if a.debug {
-		a.logger.Info("add_entry", "Address", address)
-	}
 	aAsset := a.assetsm[acctId]
-	if aAsset.unitm == nil {
+	if aAsset == nil {
+		aAsset = &AccountAsset{}
 		aAsset.unitm = make(map[string]decimal.Decimal)
 	}
 
@@ -81,7 +106,7 @@ func (a *AccountActivity) add_entry(receive bool, address string, txnAmounts []T
 			qty = qty.Neg()
 		}
 		if a.debug {
-			a.logger.Info("getActivity", "add_entry", txnAmount.Unit, "Qty", qty)
+			a.logger.Info("add_entry", "  Account", acctId, "Unit", txnAmount.Unit, "Qty", qty)
 		}
 
 		if err == nil {
@@ -131,21 +156,6 @@ func (a *AccountActivity) getActivity() ([]*domain.Activity, error) {
 				continue
 			}
 
-			wamount := decimal.Zero
-			// if there is a withdrawal amount, add negative amount
-			if strings.Compare(symbol, "ADA") == 0 {
-				if a.withdrawalsm != nil {
-					wamountstr := a.withdrawalsm[a.txn.TxHash]
-					wamount, _ = a.convertQty(wamountstr)
-
-					if a.debug {
-						a.logger.Info("getActivity", "withdrawal", wamount)
-					}
-				}
-			}
-			if !wamount.IsZero() {
-				amount = amount.Sub(wamount)
-			}
 			if a.debug {
 				a.logger.Info("getActivity", "unit", fmt.Sprintf("%s-%v", asset, amount))
 			}
@@ -284,7 +294,7 @@ func (a *AccountActivity) getTransferActivity() ([]*domain.Activity, error) {
 
 	var index = 0
 	var firstAccountId, secondAccountId string
-	var firstAccountAsset, secondAccountAsset AccountAsset
+	var firstAccountAsset, secondAccountAsset *AccountAsset
 	for k, v := range a.assetsm {
 		// a.logger.Info("getActivity", "account", k, "v", v)
 		if index == 0 {
@@ -307,23 +317,6 @@ func (a *AccountActivity) getTransferActivity() ([]*domain.Activity, error) {
 		}
 		if a.debug {
 			a.logger.Info("getTransferActivity", "Account", fmt.Sprintf("%s-%s", firstAccountId, secondAccountId), symbol, fmt.Sprintf("%v-%v", amount, tamount))
-		}
-
-		// if there is a withdrawal amount, add negative amount
-		if strings.Compare(symbol, "ADA") == 0 {
-			wamount := decimal.Zero
-			if a.withdrawalsm != nil {
-				wamountstr := a.withdrawalsm[a.txn.TxHash]
-				wamount, _ = a.convertQty(wamountstr)
-			}
-			if !wamount.IsZero() {
-				// if tamount.IsNegative() {
-				// 	tamount = tamount.Sub(wamount)
-				// } else if amount.IsNegative() {
-				// }
-				tamount = tamount.Sub(wamount)
-
-			}
 		}
 
 		actv := &domain.Activity{}

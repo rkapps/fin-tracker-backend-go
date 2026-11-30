@@ -248,7 +248,7 @@ func (p Provider) enrichTransaction(aTxn AddressTransaction) Transaction {
 	tx := Transaction{}
 	tx.TxHash = aTxn.TxHash
 	tx.BlockHeight = aTxn.BlockHeight
-	date := time.Unix(aTxn.BlockTime, 10)
+	date := time.Unix(aTxn.BlockTime, 0).UTC()
 	tx.BlockTime = &date
 	tx.UTXO = utxo
 	tx.Metadata = metadata

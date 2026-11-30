@@ -70,15 +70,26 @@ func (c CardanoAccountTransformer) Transform(ctx context.Context, ps core.PriceS
 		if i > 500 {
 			// break
 		}
+
+		if len(txn.WithdrawalAmount) == 0 {
+			if _, ok := withdrawalsm[txn.TxHash]; ok {
+				continue
+			}
+		}
+
 		// withdrawal := withdrawalsm[txn.TxHash]
 		if _, ok := atxnsm[txn.TxHash]; ok {
+			if strings.Compare(txn.TxHash, "c982fc571d88d167c1951dc9464342d67ec9ede9730b1186a605507ad40e623e") == 0 {
+				// log.Println(txn.WithdrawalAmount)
+			}
 			continue
 		}
 		debug := false
 		atxnsm[txn.TxHash] = txn.TxHash
 		addresses := addrsm[txn.AccountID]
-		if strings.Compare(txn.TxHash, "eec7a867a3a1bee054aebf93a5fcc83da5c05a7a1e5ff6b6354037805135a9d1--1") == 0 ||
-			strings.Compare(txn.TxHash, "3b6ad048929d4163036a1a124b81e0736c735f719f33396eab4386d05df0fa4b") == 0 {
+		if strings.Compare(txn.TxHash, "c982fc571d88d167c1951dc9464342d67ec9ede9730b1186a605507ad40e623e") == 0 ||
+			strings.Compare(txn.TxHash, "b17be53eab09fe57704c8dd8506e4df202eb0b1e69317d47026d520de37833a6") == 0 ||
+			strings.Compare(txn.TxHash, "cffc5d349d8b46829af8a7d16cb2702a63dc6af2b95d9edff0a1b75132f993f6") == 0 {
 			// debug = true
 		}
 
@@ -144,7 +155,7 @@ func (c CardanoAccountTransformer) handleRewards(
 				continue
 			}
 
-			tm := time.Unix(epoch.StartTime, 10)
+			tm := time.Unix(epoch.StartTime, 0).UTC()
 			amount, _ := crypto.ConvertStringToBaseDecimal(reward.Amount, TXN_DECIMALS)
 			value, skip := crypto.EvaluateRewardValue(ps, BASE_CURRENCY, amount, tm)
 			if skip {
