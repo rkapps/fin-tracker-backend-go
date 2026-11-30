@@ -199,6 +199,7 @@ func (p Portfolio) refreshUserActivities(ctx context.Context, accts []*domain.Ac
 func (p Portfolio) AdjustActivities(uid string, actvs []*domain.Activity) {
 
 	adjs, _ := p.accountsStorage.GetActivityAdjs(uid)
+	p.logger.Info("AdjustActivities", "Activities", len(adjs))
 	adjm := make(map[string]domain.ActivityAdj)
 	for _, actv := range adjs {
 		adjm[actv.ID] = *actv

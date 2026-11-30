@@ -1,8 +1,10 @@
 package gl
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -42,6 +44,7 @@ type GainLoss struct {
 	simulate           bool
 	transferActivities map[string]*domain.Activity      // keyed by activityID
 	transferLots       map[string][]*domain.ActivityLot // keyed by activityID
+	transferOrder      []string                         // activity ids, in the order the sends were processed
 	debug              bool
 }
 
@@ -88,8 +91,15 @@ func (gl *GainLoss) Run(ctx context.Context, actvs []*domain.Activity) (GainLoss
 	gr := &GainLossResult{}
 	uactvs := []*domain.Activity{}
 
-	sort.Slice(actvs, func(i, j int) bool {
-		return actvs[i].Date.Before(actvs[j].Date)
+	// sort activities
+	slices.SortFunc(actvs, func(a, b *domain.Activity) int {
+		if c := a.Date.Compare(b.Date); c != 0 {
+			return c
+		}
+		if c := cmp.Compare(txnRank(a.TxnType), txnRank(b.TxnType)); c != 0 {
+			return c
+		}
+		return cmp.Compare(a.ID, b.ID)
 	})
 
 	for i, actv := range actvs {
@@ -99,7 +109,7 @@ func (gl *GainLoss) Run(ctx context.Context, actvs []*domain.Activity) (GainLoss
 
 		gl.debug = false
 		if //strings.Compare(actv.AccountID, "Solana-Fa8jM") == 0 ||
-		strings.Compare(actv.ID, "25370d6c-0059-5bee-ba1e-fc72e8ca8ab9") == 0 {
+		strings.Compare(actv.ID, "LMVM2U-BBPIO-HLXSON") == 0 {
 			// gl.debug = true
 		}
 		if gl.debug {
@@ -108,6 +118,9 @@ func (gl *GainLoss) Run(ctx context.Context, actvs []*domain.Activity) (GainLoss
 			gl.logger.Info("---Run---", "Activity", actv.Debug(), "Date", actv.Date)
 			gl.logger.Info("---Run---", "RcvAccount", actv.RcvAccountID, "Amount", fmt.Sprintf("%s-%v", actv.RcvSymbol, actv.RcvAmount))
 			gl.logger.Info("---Run---", "SentAccount", actv.SentAccountID, "Amount", fmt.Sprintf("%s-%v", actv.SentSymbol, actv.SentAmount))
+		}
+		if actv.TxnType == domain.ActivityTypeIgnore {
+			continue
 		}
 
 		processor, err := ResolveProcessor(*actv, gl, gl.logger)
@@ -323,7 +336,12 @@ func (gl *GainLoss) MatchTransfer(ctx context.Context, actv *domain.Activity) ([
 
 	logger := logger.FromContext(ctx) // ← gets processor's logger
 
-	for id, sentActv := range gl.transferActivities {
+	// for id, sentActv := range gl.transferActivities {
+	for _, id := range gl.transferOrder { // oldest send first
+		sentActv, ok := gl.transferActivities[id]
+		if !ok {
+			continue // already matched
+		}
 		if gl.debug {
 			// if gl.matchTransfer(sentActv, actv) {
 			logger.Debug("MatchLots", "id", id, "sactv", sentActv.RcvAccount, "ractv", actv.AccountID)
@@ -331,41 +349,44 @@ func (gl *GainLoss) MatchTransfer(ctx context.Context, actv *domain.Activity) ([
 			logger.Debug("MatchLots", "sentAmount", sentActv.SentAmount, "rcvAmount", actv.RcvAmount)
 		}
 
-		match := false
+		matches := false
 		// this matches the id from the import
 		if (sentActv.RcvAccount == actv.AccountID && sentActv.SentSymbol == actv.RcvSymbol) ||
 			(sentActv.SentSymbol == actv.RcvSymbol && core.AmountsMatch(sentActv.SentAmount, actv.RcvAmount)) {
-			match = true
+			matches = true
 		}
 
 		// polygon eth-weth
 		if sentActv.SentSymbol == "ETH" && actv.RcvSymbol == "WETH" && core.AmountsMatch(sentActv.SentAmount, actv.RcvAmount) {
-			match = true
+			matches = true
 		}
 
 		// polygon usdc- usdc.e
 		if sentActv.SentSymbol == "USDC.e" && actv.RcvSymbol == "USDC" && core.AmountsMatch(sentActv.SentAmount, actv.RcvAmount) {
-			match = true
+			matches = true
 		}
 		// polygon eth-weth
 		if sentActv.SentSymbol == "USDC" && actv.RcvSymbol == "USDC.e" && core.AmountsMatch(sentActv.SentAmount, actv.RcvAmount) {
-			match = true
+			matches = true
 		}
 
 		// polygon matic-pol
 		if sentActv.SentSymbol == "MATIC" && actv.RcvSymbol == "POL" && core.AmountsMatch(sentActv.SentAmount, actv.RcvAmount) {
-			match = true
+			matches = true
 		}
 
-		if match {
-			lots := gl.transferLots[id]
-			if gl.debug {
-				logger.Info("MatchLots", "lots", lots)
-			}
-			delete(gl.transferLots, id)
-			delete(gl.transferActivities, id)
-			return lots, sentActv, true
+		if !matches {
+			continue
 		}
+
+		lots := gl.transferLots[id]
+		if gl.debug {
+			logger.Info("MatchLots", "lots", lots)
+		}
+		delete(gl.transferLots, id)
+		delete(gl.transferActivities, id)
+		return lots, sentActv, true
+
 	}
 	return nil, nil, false
 }
@@ -483,6 +504,7 @@ func (gl *GainLoss) StoreTransfer(ctx context.Context, actv *domain.Activity, lo
 
 	gl.transferActivities[actv.ID] = actv
 	gl.transferLots[actv.ID] = lots
+	gl.transferOrder = append(gl.transferOrder, actv.ID)
 }
 
 // UpdateCashLot always SUBTRACTS amount from the cash lot's Amount and
@@ -622,4 +644,22 @@ func classifyTerm(acquired, disposed time.Time) domain.TaxTerm {
 		return domain.TermLong
 	}
 	return domain.TermShort
+}
+
+func txnRank(t domain.ActivityType) int {
+	switch strings.ToLower(string(t)) {
+	case "transfer":
+		return 0
+	case "deposit", "rollover", "buy", "dividend", "income", "interest", "reward", "rebate",
+		"airdrop", "adjustment", "exitliquidity", "tradeout":
+		return 1
+	case "send":
+		return 2
+	case "receive":
+		return 3
+	case "fee", "stakefee", "stake", "unstake", "delegation":
+		return 5 // fees and staking bookkeeping come after the main action in the same second
+	default: // sell, trade, tradein, addliquidity, withdraw, lost, ...
+		return 4
+	}
 }

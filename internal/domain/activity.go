@@ -105,6 +105,7 @@ const (
 	ActivityTypeDelegation ActivityType = "delegation"
 	ActivityTypeAdjustment ActivityType = "adjustment"
 	ActivityTypeLost       ActivityType = "lost"
+	ActivityTypeIgnore     ActivityType = "ignore"
 )
 
 type ActivityStatus string
