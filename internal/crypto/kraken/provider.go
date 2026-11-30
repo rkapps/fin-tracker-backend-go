@@ -148,8 +148,8 @@ func (p *Provider) fetchTrades(ctx context.Context, acred domain.AccountWithCred
 	for id, t := range resp.Trades {
 		t.TradeId = id
 		raw, _ := json.Marshal(t)
-		ts, _ := crypto.KrakenTime(t.Time)
-		items = append(items, core.GetRawItem(acred.Account, p.Name(), stream, id, raw, *ts))
+		ts := crypto.KrakenTime(t.Time)
+		items = append(items, core.GetRawItem(acred.Account, p.Name(), stream, id, raw, ts))
 		if t.Time > cur.MaxFTime {
 			cur.MaxFTime = t.Time
 		}
@@ -191,8 +191,8 @@ func (p *Provider) fetchLedgers(ctx context.Context, acred domain.AccountWithCre
 		// add the infoid
 		v.InfoId = id
 		raw, _ := json.Marshal(v)
-		t, _ := crypto.KrakenTime(v.Time)
-		items = append(items, core.GetRawItem(acred.Account, p.Name(), stream, id, raw, *t))
+		t := crypto.KrakenTime(v.Time)
+		items = append(items, core.GetRawItem(acred.Account, p.Name(), stream, id, raw, t))
 		if v.Time > cur.MaxFTime {
 			cur.MaxFTime = v.Time
 		}

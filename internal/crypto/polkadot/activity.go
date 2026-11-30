@@ -1,8 +1,6 @@
 package polkadot
 
 import (
-	"time"
-
 	"github.com/rkapps/fin-tracker-backend-go/internal/core"
 	"github.com/rkapps/fin-tracker-backend-go/internal/crypto"
 	"github.com/rkapps/fin-tracker-backend-go/internal/domain"
@@ -19,9 +17,9 @@ func (p PolkadotTransformer) createRewardActivity(ps core.PriceService, reward P
 
 	var actv *domain.Activity
 
-	tm := time.Unix(reward.Block_Timestamp, 10)
+	tm, _ := crypto.ConvertInt64ToTime(reward.Block_Timestamp)
 	amount, _ := crypto.ConvertStringToBaseDecimal(reward.Amount, TXN_DECIMALS)
-	value, skip := crypto.EvaluateRewardValue(ps, BASE_CURRENCY, amount, tm)
+	value, skip := crypto.EvaluateRewardValue(ps, BASE_CURRENCY, amount, *tm)
 	if skip {
 		return nil
 	}
@@ -30,7 +28,7 @@ func (p PolkadotTransformer) createRewardActivity(ps core.PriceService, reward P
 	actv.UID = reward.UID
 	actv.AccountID = reward.AccountId
 	actv.ID = reward.Event_Index
-	actv.Date = tm
+	actv.Date = *tm
 	actv.TxnType = domain.ActivityTypeReward
 	actv.RcvAccountID = actv.AccountID
 	actv.RcvSymbol = BASE_CURRENCY
@@ -49,12 +47,13 @@ func (p PolkadotTransformer) createTransferActivity(ps core.PriceService, paccts
 	sentAcct := crypto.GetAccountFromAddress(paccts, tsfr.From)
 	rcvAcct := crypto.GetAccountFromAddress(paccts, tsfr.To)
 	amount, _ := utils.ConvertStringToDecimal(tsfr.Amount)
-	tm := time.Unix(tsfr.Block_Timestamp, 10)
+	// tm := time.Unix(tsfr.Block_Timestamp, 10)
+	tm, _ := crypto.ConvertInt64ToTime(tsfr.Block_Timestamp)
 
 	actv = &domain.Activity{}
 	actv.UID = tsfr.UID
 	actv.AccountID = tsfr.AccountId
-	actv.Date = tm
+	actv.Date = *tm
 	actv.ID = tsfr.Hash
 	actv.Hash = tsfr.Hash
 

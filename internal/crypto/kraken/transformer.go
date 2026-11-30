@@ -52,7 +52,7 @@ func (k KrakenAccountTransformer) Transform(ctx context.Context, ps core.PriceSe
 		//trades
 		for _, trade := range trades {
 			// k.logger.Info("Transform", "Trade", trade.OrderTxID, "AssetPair", trade.AssetPair)
-			ts, _ := crypto.KrakenTime(trade.Time)
+			ts := crypto.KrakenTime(trade.Time)
 			tpair := pairsm[trade.AssetPair]
 			baseSymbol := assetsm[tpair.Base]
 			quoteSymbol := assetsm[tpair.Quote]
@@ -61,7 +61,7 @@ func (k KrakenAccountTransformer) Transform(ctx context.Context, ps core.PriceSe
 			actv.UID = acred.Account.UID
 			actv.AccountID = acred.Account.ID
 			actv.ID = trade.OrderTxID
-			actv.Date = *ts
+			actv.Date = ts
 
 			switch trade.Type {
 			case string(domain.ActivityTypeBuy):
@@ -107,16 +107,16 @@ func (k KrakenAccountTransformer) Transform(ctx context.Context, ps core.PriceSe
 		// ledgers
 		for i, ledger := range ledgers {
 
-			ts, err := crypto.KrakenTime(ledger.Time)
-			if err != nil {
-				k.logger.Error("Transform", "Ledger", ledger.InfoId, "Error", err)
-			}
+			ts := crypto.KrakenTime(ledger.Time)
+			// if err != nil {
+			// 	k.logger.Error("Transform", "Ledger", ledger.InfoId, "Error", err)
+			// }
 
 			actv := &domain.Activity{}
 			actv.UID = acred.Account.UID
 			actv.AccountID = acred.Account.ID
 			actv.ID = ledger.InfoId
-			actv.Date = *ts
+			actv.Date = ts
 
 			amount, _ := utils.ConvertStringToDecimal(ledger.Amount)
 			symbol := normalizeKrakenAsset(ledger.Asset)
@@ -152,6 +152,12 @@ func (k KrakenAccountTransformer) Transform(ctx context.Context, ps core.PriceSe
 				actv.RcvAmount = amount
 			case "staking":
 
+				// if (strings.Compare(symbol, "ETH") == 0 || strings.Compare(symbol, "ETH2") == 0) &&
+				// 	(amount.GreaterThan(decimal.NewFromFloat(2.0)) || amount.LessThan(decimal.NewFromFloat(-2.0))) {
+				// 	log.Printf("%s-%v", symbol, amount)
+				// }
+
+				// if strings.Compare(symbol, "ETH") == 0 && amount.LessThan(decimal.Zero) {
 				if strings.Compare(symbol, "ETH") == 0 && amount.LessThan(decimal.Zero) {
 					nactvs := []*domain.Activity{}
 					for _, oactv := range actvs {
