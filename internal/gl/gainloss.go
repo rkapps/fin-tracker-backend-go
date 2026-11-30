@@ -241,7 +241,7 @@ func (gl *GainLoss) CreateGLDisposal(ctx context.Context, lots []*domain.Activit
 		}
 
 		glEntry := &domain.GLEntry{
-			ID:         uuid.New().String(),
+			ID:         glEntryID(activity.ID, lot.ID, "disposal"),
 			UID:        lot.UID,
 			AccountID:  lot.AccountID,
 			ActivityID: activity.ID,
@@ -281,7 +281,7 @@ func (gl *GainLoss) CreateGLIncome(ctx context.Context, lot *domain.ActivityLot,
 	}
 
 	glEntry := &domain.GLEntry{
-		ID:         uuid.New().String(),
+		ID:         glEntryID(activity.ID, lot.ID, "income"),
 		UID:        lot.UID,
 		AccountID:  lot.AccountID,
 		ActivityID: activity.ID,
@@ -662,4 +662,10 @@ func txnRank(t domain.ActivityType) int {
 	default: // sell, trade, tradein, addliquidity, withdraw, lost, ...
 		return 4
 	}
+}
+
+var glNamespace = uuid.MustParse("6f1d0c3e-2b7a-4c55-9a53-0d1f5a7e8c42") // any fixed UUID, defined once
+
+func glEntryID(activityID, lotID, kind string) string {
+	return uuid.NewSHA1(glNamespace, []byte(activityID+"|"+lotID+"|"+kind)).String()
 }
